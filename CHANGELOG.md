@@ -4,6 +4,8 @@ All notable changes to `terraform-provider-thoth` are documented in this file.
 
 ## Unreleased
 
+## 0.1.25 - 2026-11-28
+
 Needs the server from production v0.6.39 or later. An older server ignores or refuses the new fields, so a
 non-default value would show as drift.
 
