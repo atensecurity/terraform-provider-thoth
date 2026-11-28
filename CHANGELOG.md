@@ -4,8 +4,8 @@ All notable changes to `terraform-provider-thoth` are documented in this file.
 
 ## Unreleased
 
-Needs a server that stores the three new fields; an older server ignores them, so a non-default value
-would show as drift.
+Needs the server from production v0.6.39 or later. An older server ignores or refuses the new fields, so a
+non-default value would show as drift.
 
 ### Changed
 
@@ -64,7 +64,7 @@ would show as drift.
   not both. Needs a server that applies them (an older one holds the tool for every call).
 
 - `thoth_tenant_approvers` resource: who may approve held actions on a workspace with no Slack
-  workspace connected, such as a dedicated deployment. `user_ids` is a set of WorkOS user IDs (at most
+  workspace connected, such as a dedicated deployment. `user_ids` is a set of user IDs from your sign-in provider (at most
   50, each a verified, active organization member); `revision`, `updated_by` and `updated_at` are
   read-only. Saving sends the revision it read, so a concurrent change is refused instead of
   overwritten. Needs `use_thothctl_session` or an admin bearer token: an API key is refused with the
