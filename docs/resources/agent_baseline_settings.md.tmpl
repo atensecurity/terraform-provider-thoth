@@ -1,0 +1,30 @@
+---
+page_title: "thoth_agent_baseline_settings Resource"
+subcategory: "Agents"
+description: |-
+  What a deviation from an agent's accepted behavioural baseline does: off, observe, or enforce as hold or deny.
+---
+
+# thoth_agent_baseline_settings
+
+Thoth proposes a baseline from what an agent does in observe mode, and a person accepts or declines it. Accepting
+and declining are not available from Terraform (an API key is refused for them), so this resource manages only the
+deviation settings, and only once a revision is accepted or during a drift review. Before that it fails and names
+the baseline's state. Read the state with the `thoth_agent_baseline` data source.
+
+```terraform
+resource "thoth_agent_baseline_settings" "billing" {
+  agent_id         = "billing-agent"
+  deviation_mode   = "enforce" # off | observe | enforce
+  deviation_action = "hold"    # hold (default) | deny
+}
+```
+
+Destroying it returns the agent to what accepting a revision sets: `observe` and `hold`. It never changes the
+agent's own enforcement mode; `thoth_agent_enforcement` does.
+
+Import with the agent ID:
+
+```shell
+terraform import thoth_agent_baseline_settings.billing billing-agent
+```

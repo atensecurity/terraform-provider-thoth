@@ -4,6 +4,17 @@ All notable changes to `terraform-provider-thoth` are documented in this file.
 
 ## Unreleased
 
+### Added
+
+- `thoth_agent_baseline_settings` sets what a deviation from an agent's accepted behavioural baseline does:
+  `deviation_mode` (`off`, `observe`, `enforce`) and `deviation_action` (`hold`, `deny`). It is the one baseline
+  change an API key may make. Accepting and declining a baseline, and starting or stopping a window, are a
+  person's steps and have no attribute: apply it once a person has accepted a revision (or during a drift review);
+  before that, it fails and says so. Destroying it returns the settings to `observe` and `hold`. Import with the
+  agent ID.
+- `thoth_agent_baseline` data source reads an agent's baseline read-only: its state, revisions, deviation
+  settings, the open window's counts and, with `include_report`, the report and its hash.
+
 ## 0.1.25 - 2026-11-28
 
 Needs the server from production v0.6.39 or later. An older server ignores or refuses the new fields, so a

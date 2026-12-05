@@ -759,6 +759,54 @@ func (c *Client) GetAgentObserveSummary(ctx context.Context, agentID string, day
 	return out, err
 }
 
+// GetAgentBaseline reads an agent's behavioural baseline: its state, the proposed and accepted revisions, the
+// deviation settings and the open window's counts. It carries counts, tool names and closed classes, never an
+// argument value. A deployment without the feature answers {"enabled": false}.
+func (c *Client) GetAgentBaseline(ctx context.Context, agentID string) (map[string]any, error) {
+	normalized := strings.TrimSpace(agentID)
+	if normalized == "" {
+		return nil, errors.New("agent_id must be non-empty")
+	}
+	out := map[string]any{}
+	path := c.tenantPath(fmt.Sprintf("v1/agents/%s/baseline", url.PathEscape(normalized)))
+	err := c.doJSON(ctx, http.MethodGet, path, nil, nil, &out, true)
+	return out, err
+}
+
+// GetAgentBaselineReport reads the baseline report: the open window's, or a stored revision when revision is
+// above zero. It answers 404 when the agent has no report in its current state.
+func (c *Client) GetAgentBaselineReport(ctx context.Context, agentID string, revision int64) (map[string]any, error) {
+	normalized := strings.TrimSpace(agentID)
+	if normalized == "" {
+		return nil, errors.New("agent_id must be non-empty")
+	}
+	query := map[string]string{}
+	if revision > 0 {
+		query["revision"] = fmt.Sprintf("%d", revision)
+	}
+	out := map[string]any{}
+	path := c.tenantPath(fmt.Sprintf("v1/agents/%s/baseline/report", url.PathEscape(normalized)))
+	err := c.doJSON(ctx, http.MethodGet, path, query, nil, &out, true)
+	return out, err
+}
+
+// SetAgentBaselineDeviation sets what a deviation from an accepted baseline does: mode off, observe or enforce,
+// and, in enforce, action hold or deny. It is the ONLY baseline change this provider makes. Accepting and
+// declining a baseline, and starting or stopping a window, are a person's steps (owner decision, 25 November
+// 2026: an API key is refused for them), so the provider has no call for them. The server accepts the change
+// only once a revision is accepted, or in a drift review.
+func (c *Client) SetAgentBaselineDeviation(ctx context.Context, agentID, mode, action string) (map[string]any, error) {
+	normalized := strings.TrimSpace(agentID)
+	if normalized == "" {
+		return nil, errors.New("agent_id must be non-empty")
+	}
+	out := map[string]any{}
+	payload := map[string]any{"action": "set_deviation", "deviation_mode": mode, "deviation_action": action}
+	path := c.tenantPath(fmt.Sprintf("v1/agents/%s/baseline/transitions", url.PathEscape(normalized)))
+	err := c.doJSON(ctx, http.MethodPost, path, nil, payload, &out, false)
+	return out, err
+}
+
 // GetToolInventory reads the workspace's tool inventory. Workspace admins also
 // get, per tool, advisory recommendations; nothing it returns writes a class,
 // a rule or a decision.
