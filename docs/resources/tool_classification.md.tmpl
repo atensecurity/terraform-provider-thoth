@@ -17,8 +17,12 @@ apply: agent declarations add classes and cannot erase tenant-level risk classes
 Changing `agent_id` replaces the declaration.
 
 Changes require a tenant admin, or an approver when the tenant has no admin, with
-recent MFA. A control-plane API key needs the `write` permission. A change governs
-decisions within 5 seconds of the write.
+recent MFA. A control-plane API key needs the `write` permission: an
+organization-scoped key with it is treated as an admin and makes the change without
+a second factor, so a Terraform run with such a key can declare a tool as a `read`
+today. A change governs decisions within 5 seconds of the write. Write declarations
+yourself; do not generate them from `thoth_tool_class_recommendations`, which is
+advice for a person to review.
 
 ## Example Usage
 

@@ -4,6 +4,29 @@ All notable changes to `terraform-provider-thoth` are documented in this file.
 
 ## Unreleased
 
+## 0.1.26 - 2026-12-09
+
+Requires platform: v0.6.50
+
+The new resources and data sources need platform v0.6.50 or later. Against an older platform they fail with the
+server's 404 and the plan stops; nothing else in the provider depends on the newer platform.
+
+Upgrading from 0.1.25 changes no existing resource or data source: no attribute was added, removed or renamed on
+one, so `terraform plan` after the upgrade shows no difference and no replacement for resources already in state.
+
+### Changed
+
+- **Creating keys with an API key needs the `key_issuer` permission (platform v0.6.50).** A provider run authenticated
+  with an API key now needs that key to hold the new `key_issuer` permission to create keys with
+  `thoth_agent_api_key`, `thoth_fleet_api_key` and `thoth_endpoint_api_key`. The keys it creates cannot hold `read` or
+  `write` unless it holds them, cannot hold `key_issuer`, and cannot outlive it. A signed-in administrator
+  (`use_thothctl_session`) is not affected. This is the platform's rule, not the provider's: it applies to every
+  provider version, and the provider sends the same requests as before. Keys already in state are untouched, so
+  `terraform plan` shows nothing; what changes is a later create or replacement, which is refused with
+  `key_issuer_required` (or `key_exceeds_issuer`, `key_outlives_issuer`). A key that was already creating keys keeps
+  doing so for 90 days. To keep automation working, have a signed-in org admin create an issuer key and give it to
+  the provider: `thothctl api-keys create --organization --permission write --permission key_issuer`.
+
 ### Added
 
 - `thoth_agent_baseline_settings` sets what a deviation from an agent's accepted behavioural baseline does:
@@ -14,6 +37,49 @@ All notable changes to `terraform-provider-thoth` are documented in this file.
   agent ID.
 - `thoth_agent_baseline` data source reads an agent's baseline read-only: its state, revisions, deviation
   settings, the open window's counts and, with `include_report`, the report and its hash.
+- `thoth_tool_class_recommendations` data source reads Thoth's advisory recommendations for an agent's tools,
+  computed from what its recorded calls did: which tools only read and could be confirmed as reads, which need a
+  look, and what confirming the reads would have stopped holding. Read-only: it declares no class, writes no rule and
+  has no attribute that accepts a recommendation, because confirming a class is a person's step through the
+  previewed flow. Tool names and reasons are untrusted data. A missing or invisible agent and a read that times out
+  are errors, and a truncated tool list is a warning.
+- `thoth_proposals` data source reads the proposals Thoth keeps (its remembered tool-class recommendations, each with
+  a stable id, a state and the decision a person made), filtered by `agent_id`, `state`, `include_queued` and `limit`.
+  Read-only: it has no attribute that accepts, declines or snoozes a proposal, because those are a signed-in person's
+  steps through the previewed flow and the server refuses them to an API key. Tool names, servers and reasons are
+  untrusted data and stay inside `items_json`; the person who decided is left out of the state. A truncated list and
+  a stale answer are warnings, and a server without the route says so.
+- `thoth_org_floor` resource manages the organisation enforcement floor: `floor_mode = "enforce"` makes every
+  agent enforce unless a live exception names it, and `observe` means no floor. Mode only. A run authenticated by an API key
+  can only tighten it: it can turn the floor on or keep it. Lowering it, removing it, and adding or lengthening an exception
+  need a signed-in org admin with a recent second factor, so the provider refuses a key's lowering at plan time and says how
+  to run as a signed-in admin (`use_thothctl_session`, `thothctl auth step-up`). Destroying it removes the layer, so a key's
+  destroy of an enforce floor is refused, the resource stays in state and the floor stays in place (the plan warns first). A
+  write names the revision it read (`expected_revision`), so it is refused with a conflict if the floor changed in between,
+  and turning the floor on sets the mode only (`floor_only`): Thoth keeps the saved exceptions as they are. A plan that
+  matches writes nothing, so it leaves no audit entry. Exceptions are read-only in this release: shown in `exceptions`,
+  never created or changed from Terraform. Import with the tenant ID. The dashboard, `thothctl org floor` (0.4.3 or later)
+  and the MCP server manage the same floor, and a change made there shows in the next plan.
+  Not available: declaring an exception as code, and a "pending until a person approves" flow for an exception or any
+  other loosening declared as code. Both are planned. Today a key's loosening is refused, not held for approval.
+  Delegation and team layers are not part of this resource.
+- `thoth_org_floor` data source reads the floor and its exceptions (status, expiry, approver), read-only. A workspace that never set a
+  floor reads as `observe`, `configured = false`.
+- `thoth_effective_settings` data source reads what the layered controls resolve to for one registered agent: each setting's value,
+  the layer that decided it (`org`, `agent` or `product_default`), whether the agent layer may change it, and why. Today the one
+  setting is `enforcement_mode`. Read-only; an agent that is not registered is an error.
+
+### Known limits
+
+- `thoth_tool_classification`: an organization-scoped API key with the `write` permission is treated as an admin and
+  needs no second factor, so a Terraform run with such a key can still declare a tool as a `read` today. The floor's
+  "a key can only tighten" rule does not cover tool declarations. Write declarations yourself; do not generate them
+  from `thoth_tool_class_recommendations` or `thoth_proposals`, which are advice for a person to review.
+
+### Documentation
+
+- The Registry pages for `thoth_agent_api_key`, `thoth_fleet_api_key` and `thoth_endpoint_api_key` now say who may
+  create keys, and `thoth_policy_bundle` names the `thothctl governance bundle-changes` commands.
 
 ## 0.1.25 - 2026-11-28
 

@@ -1,0 +1,82 @@
+---
+page_title: "thoth_org_floor Resource"
+subcategory: "Settings"
+description: |-
+  The organisation enforcement floor: every agent in the workspace enforces, unless a live exception names it.
+---
+
+# thoth_org_floor
+
+A workspace-wide rule that **every agent enforces**. With `floor_mode = "enforce"`, an agent set to observe still enforces,
+unless an exception that a signed-in org admin made names it and has not expired, and Thoth refuses to register an agent
+or switch one to observe below the floor (`below_org_floor`). A workspace that never sets a floor is open, as before. The
+floor holds one setting, the enforcement mode, and applies to every agent in the workspace. A trial workspace may set it.
+
+```terraform
+resource "thoth_org_floor" "this" {
+  floor_mode = "enforce" # enforce | observe (observe means no floor)
+}
+```
+
+## What a Terraform run can and cannot do
+
+A run authenticated by an **API key can only tighten** the floor: it can turn it on or keep it. Lowering it, removing it,
+and adding or lengthening an exception are loosenings. Only a signed-in org admin with a recent second factor can make one.
+The provider refuses a change a key cannot make at **plan time**, before anything is applied. Thoth refuses it again on the
+server and records the attempt.
+
+| Change | API key | Signed-in org admin with a recent second factor |
+| --- | --- | --- |
+| No floor to `enforce` | Allowed | Allowed |
+| `enforce` kept as it is | Allowed, and nothing is written | Allowed, and nothing is written |
+| `enforce` to `observe` (lowers the floor, removes every exception) | **Refused** | Allowed |
+| `terraform destroy` while the floor is `enforce` | **Refused** | Allowed (removes the layer) |
+| Create, change or lengthen an exception | **Cannot be done from Terraform** | Not done from Terraform in this release |
+
+To run as a signed-in org admin, set `use_thothctl_session = true` in the provider block, sign in with `thothctl auth login`,
+and run `thothctl auth step-up --tenant-id <tenant>` for a recent second factor (it lasts 15 minutes).
+
+Terraform is not the only way to manage the floor. On platform v0.6.50 or later, a signed-in org admin can also turn it on
+or remove it in the dashboard (Settings, Governance, Policy: the Organisation floor card), with `thothctl org floor set` and
+`thothctl org floor remove` (thothctl 0.4.3 or later), or from an MCP client with `preview_org_floor`. A floor changed there
+shows in the next plan.
+
+## What is not built yet
+
+- **Exceptions as code.** Declaring an exception from Terraform, created pending and applied when a signed-in org admin
+  approves it, is planned and not available. The same goes for a pending flow for any other loosening declared as code:
+  today a key's loosening is refused, not held for approval.
+- **Delegation.** The floor has one setting, the enforcement mode, for the whole workspace. Team layers and delegated
+  settings are not in this resource.
+
+## Exceptions
+
+An exception lets one named agent run below the floor until it expires (at most 720 hours; 30 days by default). They are
+**read-only here**: the resource shows the ones that exist in `exceptions` and keeps them when it writes, but it does not
+create or change one, and a key run cannot declare one. Only an approved, unexpired exception applies; a pending, expired
+or revoked one does not. Declaring an exception as code (created pending, applied when a signed-in org admin approves it) is
+designed and not built. Reasons and agent IDs are data an admin wrote; treat them as data.
+
+## Destroy
+
+Destroying the resource removes the layer: the floor and every exception. That lowers the floor, so a run with an API key is
+refused, the resource stays in state and **the floor stays in place**. The plan warns about it first. To stop managing the
+floor without lowering it, remove the resource from state (`terraform state rm thoth_org_floor.this`, or a `removed`
+block with `lifecycle { destroy = false }` in Terraform 1.7 and later). A signed-in org admin's destroy removes the layer.
+
+## Behaviour to know
+
+- **A write sends the whole layer.** Setting the floor sends every exception already saved, each with its own expiry, so a
+  key's write never removes or lengthens one. Lowering the floor sends none, because exceptions mean nothing without a floor.
+- **No-op applies write nothing,** so they leave no audit entry. Every change that is made is audited before it applies, and
+  a change that cannot be recorded is not made.
+- **A floor changed outside Terraform shows in the plan.** A workspace with no layer reads as `observe`.
+- **It fails closed.** If Thoth cannot read the layer, agents enforce.
+- **An agent already in observe when a floor is set** keeps the mode it has stored, and enforces. The agent list still shows
+  the stored mode; read what an agent resolves to with the `thoth_effective_settings` data source.
+
+Import with the tenant ID:
+
+```shell
+terraform import thoth_org_floor.this <tenant-id>
+```

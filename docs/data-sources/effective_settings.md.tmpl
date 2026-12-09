@@ -1,0 +1,31 @@
+---
+page_title: "thoth_effective_settings Data Source"
+subcategory: "Settings"
+description: |-
+  What the layered controls resolve to for one agent: each setting's value, the layer that decided it, and why.
+---
+
+# data source: thoth_effective_settings
+
+Reads what the layered controls resolve to for one registered agent: the value of each layered setting, which layer
+decided it, whether the agent layer may change it, and why. It is the answer the enforcer acts on, and it changes nothing.
+Today the one layered setting is `enforcement_mode`, decided by the organisation enforcement floor (`thoth_org_floor`).
+
+```terraform
+data "thoth_effective_settings" "billing" {
+  agent_id = "billing-agent"
+}
+
+output "billing_agent_mode" {
+  value = data.thoth_effective_settings.billing.settings["enforcement_mode"].value # observe | enforce
+}
+```
+
+For each setting, `source_layer` is `org`, `agent` or `product_default`. `locked` is true when the agent layer cannot loosen
+the value. `reason` says why: `org_floor`, `below_org_floor`, `org_exception`, `agent_mode`, `product_default`, or
+`org_layer_unavailable` when Thoth could not read the floor and so enforces. An agent set to observe under an enforce floor
+resolves to `enforce` with the reason `below_org_floor`, unless a live exception names it (`org_exception`, with the
+exception's ID). An agent that is not registered in the workspace is an error.
+
+The agent list can still show the mode stored for an agent that a floor now overrides; this data source shows the mode it
+actually runs in.

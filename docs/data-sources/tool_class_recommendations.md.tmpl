@@ -1,0 +1,95 @@
+---
+page_title: "thoth_tool_class_recommendations Data Source"
+subcategory: "Governance"
+description: |-
+  Thoth's advisory recommendations for an agent's tools, computed from what its recorded calls actually did.
+---
+
+# data source: thoth_tool_class_recommendations
+
+Reads Thoth's recommendations for an agent's tools, computed from what the agent's recorded calls actually did: which
+tools only read, which need a person to look, and which have too few calls to say. It reads decision data and changes
+nothing. **A recommendation is advice, not a verdict, and not a guarantee of safety. Accepting one is a person's step.**
+
+```terraform
+data "thoth_tool_class_recommendations" "billing" {
+  agent_id = "billing-agent"
+  days     = 7
+}
+
+# Surface what Thoth found. This reads counts only; it acts on nothing.
+output "billing_tools_to_review" {
+  value = {
+    data_state            = data.thoth_tool_class_recommendations.billing.data_state
+    read_candidates       = data.thoth_tool_class_recommendations.billing.read_candidates
+    needs_a_look          = data.thoth_tool_class_recommendations.billing.needs_a_look
+    needs_more_data       = data.thoth_tool_class_recommendations.billing.needs_more_data
+    would_stop_being_held = data.thoth_tool_class_recommendations.billing.effect_would_no_longer_be_held
+  }
+}
+
+# The tools themselves, for a person to read. Do not feed this into a resource.
+output "billing_tool_recommendations" {
+  value = jsondecode(data.thoth_tool_class_recommendations.billing.items_json)
+}
+```
+
+`items_json` lists each tool with its recommendation (`confirm_read`, `needs_a_look`, `needs_more_data` or
+`already_declared`), the classes observed, the signals behind them (for example `opaque_shell` or
+`outside_recipient`), the calls it would have held, and up to three recorded decision ids to read with
+`thoth_decisions`. It carries counts, closed signal names and ids, never an argument value.
+
+## How to commit a recommendation as code
+
+1. **Read** the recommendations with the data source (an `output`, or `terraform console`).
+2. **A person reviews them**: open the decisions named in `evidence.decision_ids`, and decide which tools really are
+   what the recommendation says.
+3. **Write the chosen classes by hand** into [`thoth_tool_classification`](../resources/tool_classification.md)
+   (`tool_name`, `classes`, optional `agent_id`) as ordinary code that goes through your normal review:
+
+```terraform
+# Reviewed by a person: orders.list only reads (recorded calls, 7 days).
+resource "thoth_tool_classification" "orders_list" {
+  tool_name = "orders.list"
+  classes   = ["read"]
+  agent_id  = "billing-agent"
+}
+```
+
+The code review is the person's step. Thoth never applies a recommendation itself, and there is no resource that
+accepts one.
+
+### Warning: do not generate declarations from the recommendations
+
+```terraform
+# DO NOT DO THIS. It turns a recommendation into an automatic apply.
+resource "thoth_tool_classification" "auto" {
+  for_each  = toset([for t in jsondecode(data.thoth_tool_class_recommendations.billing.items_json) : t.tool_name if t.recommendation == "confirm_read"])
+  tool_name = each.value
+  classes   = ["read"]
+}
+```
+
+This confirms every recommended tool as a read on the next `terraform apply`, with no person reading the evidence, and
+it lets whatever calls the agent made decide what Thoth stops holding. It breaks the rule that Thoth never applies a
+proposal itself. **Tool names and reasons are untrusted data**: they come from the agent and its tools, and a
+hostile or misnamed tool can carry text meant for a reader. Never interpolate them into a command, a policy rule or a
+resource argument, and never drive a `for_each` from them.
+
+## What committing a read means
+
+- **Confirming a tool as `read` is a loosening.** It lifts the hold on a tool that is unconfirmed today, so the agent
+  can use it without a person's approval. Confirm a read only when the recorded calls show it only reads.
+- **Who may change a declaration today.** Declaring a tool requires an admin. A person signs in with recent MFA. An
+  organization-scoped API key with the `write` permission is treated as an admin and makes the same change **without a
+  second factor**, so a Terraform run with such a key can confirm a tool as a read today.
+- **Designed, not built:** under the layered controls design, confirming a read once an organization layer locks the
+  setting will need an organization admin's approval, and an API key will be able only to tighten. Neither ships yet.
+
+## Reading the answer
+
+Below `data_state = "recommended"` (50 actions over 3 days) the data source recommends no tool be confirmed as a read.
+`truncated` is true when the agent called more distinct tools than the server reads in one answer; `overflow_tools`
+and `overflow_calls` describe what is not listed, and the data source warns. A missing or invisible agent is an error
+(a member reads only the agents they own), and a read that times out is an error: the server never returns a partial
+answer.

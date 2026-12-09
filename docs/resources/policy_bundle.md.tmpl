@@ -18,7 +18,8 @@ state, so it never reports "no changes" while the old bundle is still enforced).
 .../approve` or `.../reject` (an approval must send the `content_hash` it read, or it is refused); the admin who owns the key cannot approve it unless the audited single-admin
 self-approval setting is on, and a change expires after 14 days. After approval, run `terraform apply` again: it
 returns the approved bundle and saves its id without publishing a copy (after an approved destroy, run `terraform
-destroy` again). The dashboard, `thothctl` and MCP do not reach these routes yet. A change made with a signed-in
+destroy` again). A person signed in to `thothctl` (0.4.0 or later) can list, read, approve and reject them with
+`thothctl governance bundle-changes`; the dashboard and MCP do not reach these routes yet. A change made with a signed-in
 `thothctl` session applies at once.
 
 ## Example Usage

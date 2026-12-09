@@ -759,6 +759,60 @@ func (c *Client) GetAgentObserveSummary(ctx context.Context, agentID string, day
 	return out, err
 }
 
+// GetAgentToolClassRecommendations reads Thoth's advisory tool-class recommendations for an agent, computed from what
+// its recorded calls actually did: which tools only read and could be confirmed as reads, which need a look. The
+// answer is counts, closed signal names, decision ids and tool names, which are untrusted data, and never an argument
+// value. It changes nothing. days 0 is the default (7). The route answers 404 for an agent that is absent or not
+// visible to the credential and 503 when the decision data could not be read in time.
+func (c *Client) GetAgentToolClassRecommendations(ctx context.Context, agentID string, days int64) (map[string]any, error) {
+	normalized := strings.TrimSpace(agentID)
+	if normalized == "" {
+		return nil, errors.New("agent_id must be non-empty")
+	}
+	query := map[string]string{}
+	if days > 0 {
+		query["days"] = fmt.Sprintf("%d", days)
+	}
+	out := map[string]any{}
+	path := c.tenantPath(fmt.Sprintf("v1/agents/%s/tool-class-recommendations", url.PathEscape(normalized)))
+	err := c.doJSON(ctx, http.MethodGet, path, query, nil, &out, true)
+	return out, err
+}
+
+// ProposalsQuery is the filter of GetProposals. A zero field is left out of the request, so the server's defaults
+// apply: the open proposals of every agent the credential may read, 25 at most.
+type ProposalsQuery struct {
+	AgentID       string
+	State         string
+	IncludeQueued bool
+	Limit         int64
+}
+
+// GetProposals reads the remembered tool-class proposals: Thoth's recommendations kept over time, each with a stable
+// id, a state a person moves it through and the decision a person made. The answer is counts, closed signal names,
+// decision ids and tool names, which are untrusted data, and never an argument value. It changes nothing: accepting,
+// declining and snoozing are a signed-in person's steps through the previewed flow, and the server refuses them to an
+// API key. The route answers 400 for a query it does not accept, 503 when the proposals could not be read, and an
+// older server without the route answers 404.
+func (c *Client) GetProposals(ctx context.Context, q ProposalsQuery) (map[string]any, error) {
+	query := map[string]string{}
+	if agent := strings.TrimSpace(q.AgentID); agent != "" {
+		query["agent_id"] = agent
+	}
+	if state := strings.TrimSpace(q.State); state != "" {
+		query["state"] = state
+	}
+	if q.IncludeQueued {
+		query["include_queued"] = "true"
+	}
+	if q.Limit > 0 {
+		query["limit"] = fmt.Sprintf("%d", q.Limit)
+	}
+	out := map[string]any{}
+	err := c.doJSON(ctx, http.MethodGet, c.tenantPath("v1/proposals"), query, nil, &out, true)
+	return out, err
+}
+
 // GetAgentBaseline reads an agent's behavioural baseline: its state, the proposed and accepted revisions, the
 // deviation settings and the open window's counts. It carries counts, tool names and closed classes, never an
 // argument value. A deployment without the feature answers {"enabled": false}.

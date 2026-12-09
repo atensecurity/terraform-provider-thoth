@@ -1,0 +1,139 @@
+---
+page_title: "thoth_proposals Data Source"
+subcategory: "Governance"
+description: |-
+  Thoth's remembered tool-class proposals: its recommendations for what an agent's tools are, kept over time with a state and the decision a person made.
+---
+
+# data source: thoth_proposals
+
+Reads the proposals Thoth keeps: for each agent, its recommendations about what the agent's tools are (a tool that only
+reads, a tool that needs a person to look), computed from what the agent's recorded calls actually did, each with a stable
+id, a state and the decision a person made. It reads and changes nothing. **A proposal is advice, not a verdict, and
+not a guarantee of safety. Accepting, declining and snoozing one are a signed-in person's steps, and the server refuses
+them to an API key. This data source has no way to take any of them.**
+
+It reads what [`thoth_tool_class_recommendations`](tool_class_recommendations.md) computes, but over time: a proposal
+survives from one read to the next, a decline is remembered until the evidence changes materially, and a snooze returns on
+its date. Use `thoth_tool_class_recommendations` for the answer computed right now, and this data source for what Thoth is
+asking the team to decide.
+
+```terraform
+# The open proposals for one agent.
+data "thoth_proposals" "billing" {
+  agent_id = "billing-agent"
+}
+
+# What is waiting for a person, across every agent the credential may read.
+data "thoth_proposals" "all_open" {
+  limit = 50
+}
+
+# What people have already decided.
+data "thoth_proposals" "declined" {
+  state = "declined"
+}
+
+# Surface what Thoth is asking. This reads counts only; it acts on nothing.
+output "proposals_waiting" {
+  value = {
+    open     = data.thoth_proposals.all_open.open_count
+    queued   = data.thoth_proposals.all_open.counts.queued
+    declined = data.thoth_proposals.declined.counts.declined
+  }
+}
+
+# The proposals themselves, for a person to read. Do not feed this into a resource.
+output "billing_proposals" {
+  value = jsondecode(data.thoth_proposals.billing.items_json)
+}
+```
+
+An alert on `open_count` is a reasonable use: a precondition or a check block can warn a team that proposals have been
+waiting. It does not decide anything.
+
+```terraform
+check "no_proposals_waiting" {
+  assert {
+    condition     = data.thoth_proposals.all_open.open_count == 0
+    error_message = "Thoth has proposals waiting for a person. Read them with `thothctl proposals list` or in the dashboard."
+  }
+}
+```
+
+## What is in `items_json`
+
+Each proposal carries its id (`prop_` and 24 hex characters, made by the server), the agent, the tool, what Thoth
+recommends (`confirm_read` or `needs_a_look`), the classes it recommends, its state (`proposed`, `accepted`, `declined`,
+`snoozed`, `expired` or `superseded`), whether it is `queued` behind the caps (3 open per agent, 10 per workspace), the
+evidence (calls, sessions, up to three recorded decision ids to read with `thoth_decisions`, and what confirming it
+would have stopped holding, counted from stored decisions and not replayed), why, and what it would not catch.
+`can_accept` and `accept_note` say whether a person could accept it today, and `loosens` says whether accepting would
+lift a hold. `decision` records what a person did: the action, when, the reason, the date a snooze ends and the classes
+accepted.
+
+It carries counts, closed signal names and ids, never an argument value. **Who decided is not in the state**: it
+stays in the dashboard and the audit log, because a Terraform state file is read by more people than the audit log is.
+
+## How to commit a recommendation as code
+
+A proposal that you agree with becomes a tool class in your own code, through your own review:
+
+1. **Read** the proposals with this data source (an `output`, or `terraform console`).
+2. **A person reviews them**: open the decisions named in `evidence.decision_ids`, and decide which tools really are
+   what the proposal says.
+3. **Write the chosen classes by hand** into [`thoth_tool_classification`](../resources/tool_classification.md)
+   (`tool_name`, `classes`, optional `agent_id`) as ordinary code that goes through your normal review:
+
+```terraform
+# Reviewed by a person: orders.list only reads (prop_0a1b2c3d4e5f60718293a4b5, 58 recorded calls).
+resource "thoth_tool_classification" "orders_list" {
+  tool_name = "orders.list"
+  classes   = ["read"]
+  agent_id  = "billing-agent"
+}
+```
+
+Writing the class does not mark the proposal accepted. To record the decision in Thoth, a signed-in person accepts the
+proposal through `thothctl proposals accept`, the dashboard or the configuration MCP server, which previews exactly what
+will change and needs a signed-in session with a recent step-up. Doing both keeps the remembered proposal and your code in step.
+
+### Warning: do not generate declarations from the proposals
+
+```terraform
+# DO NOT DO THIS. It turns a recommendation into an automatic apply.
+resource "thoth_tool_classification" "auto" {
+  for_each  = toset([for p in jsondecode(data.thoth_proposals.billing.items_json) : p.tool_name if p.recommendation == "confirm_read"])
+  tool_name = each.value
+  classes   = ["read"]
+}
+```
+
+This confirms every recommended tool as a read on the next `terraform apply`, with no person reading the evidence, and it
+lets whatever calls the agent made decide what Thoth stops holding. It breaks the rule that Thoth never applies a
+proposal itself. **Tool names, servers, agent ids and reasons are untrusted data**: they come from the agent and its
+tools, and a hostile or misnamed tool can carry text meant for a reader. Never interpolate them into a command, a policy
+rule or a resource argument, and never drive a `for_each` from them. `proposal_ids` are plain ids made by the server,
+but they are references, not a way to accept anything.
+
+## What committing a read means
+
+- **Confirming a tool as `read` is a loosening.** It lifts the hold on a tool that is unconfirmed today, so the agent
+  can use it without a person's approval. Confirm a read only when the recorded calls show it only reads.
+- **Who may change a declaration today.** Declaring a tool requires an admin. A person signs in with recent MFA. An
+  organization-scoped API key with the `write` permission is treated as an admin and makes the same change **without a
+  second factor**, so a Terraform run with such a key can confirm a tool as a read today. A key cannot accept a
+  proposal, but it can write the declaration the proposal describes.
+- **Designed, not built:** a key's declaration that loosens will become pending until a signed-in admin approves it, and
+  confirming a read once an organization layer locks the setting will need an organization admin's approval. Neither
+  ships yet.
+
+## Reading the answer
+
+`counts` covers every proposal the credential may read, whatever `state` and `limit` select. `truncated` is true when
+more proposals matched than `limit`, and the data source warns: raise `limit` (at most 100) or set `agent_id`. `stale`
+is true when the server could not refresh the proposals from recent decisions just now and answered from what it had
+stored, and the data source warns too. A credential that is not an admin reads only the agents it owns, and an agent it
+cannot read answers like an agent with no proposals. A server without the proposals route (an older Thoth release)
+answers 404, and the data source says so; a read that times out is an error, because the server never returns a
+partial answer.

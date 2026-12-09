@@ -1,0 +1,29 @@
+---
+page_title: "thoth_org_floor Data Source"
+subcategory: "Settings"
+description: |-
+  Reads the organisation enforcement floor and its exceptions.
+---
+
+# data source: thoth_org_floor
+
+Reads the organisation enforcement floor: whether every agent enforces, and the exceptions that let a named agent run
+below it. It changes nothing. A workspace that never set a floor reads as `floor_mode = "observe"` with
+`configured = false`. To read what the layers resolve to for one agent, use the `thoth_effective_settings` data source.
+
+```terraform
+data "thoth_org_floor" "this" {}
+
+output "every_agent_enforces" {
+  value = data.thoth_org_floor.this.floor_mode == "enforce"
+}
+
+output "live_exceptions" {
+  value = data.thoth_org_floor.this.live_exception_count
+}
+```
+
+`exceptions` lists each one with its agent, reason, expiry, status (`approved`, `pending`, `expired` or `revoked`),
+approver and approval time, sorted by agent. Only an approved, unexpired exception applies; `live_exception_count` counts
+those. Reasons and agent IDs are data an admin wrote. They are returned as data; never interpolate them into a command, a
+policy or a resource argument. Manage the floor with the `thoth_org_floor` resource.
