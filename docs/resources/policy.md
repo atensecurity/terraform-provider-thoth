@@ -3,12 +3,12 @@
 page_title: "thoth_policy Resource - thoth"
 subcategory: ""
 description: |-
-  Manages a policy rule in one environment (dev or prod). A rule written with an API key, which is how Terraform writes, always waits for a person: a new rule starts pending, and a change to what a live rule matches or does puts it back to pending, out of enforcement, until a signed-in org admin approves it. status shows that.
+  Manages a policy rule in one environment (dev or prod). A rule written with an API key, which is how Terraform writes, always waits for a person: a new rule starts pending, and a change to what a live rule matches or does waits beside it, pending, while the live rule keeps enforcing its current content, until a signed-in org admin approves it (declined, the change is dropped). status shows that.
 ---
 
 # thoth_policy (Resource)
 
-Manages a policy rule in one environment (dev or prod). A rule written with an API key, which is how Terraform writes, always waits for a person: a new rule starts pending, and a change to what a live rule matches or does puts it back to pending, out of enforcement, until a signed-in org admin approves it. status shows that.
+Manages a policy rule in one environment (dev or prod). A rule written with an API key, which is how Terraform writes, always waits for a person: a new rule starts pending, and a change to what a live rule matches or does waits beside it, pending, while the live rule keeps enforcing its current content, until a signed-in org admin approves it (declined, the change is dropped). status shows that.
 
 ## Example Usage
 
@@ -38,10 +38,11 @@ Terraform writes with an API key, and what a key writes never applies until a si
 approves it:
 
 - A new rule starts `pending`, with an org admin's key too. Thoth does not enforce a pending rule.
-- A change to what a live rule matches or does (any field but `enabled`) puts it back to
-  `pending`. **The rule is out of enforcement from that apply until a signed-in org admin, with
-  MFA, decides it.** The new content applies only once approved; the old content does not keep
-  running.
+- A change to what a live rule matches or does (any field but `enabled`) waits beside the rule as
+  a pending replacement, and the rule reads `pending` with the new content. **The live rule keeps
+  enforcing its current content** until a signed-in org admin, with MFA, approves the change,
+  which then replaces it under the same id; declined, the change is dropped and the current
+  content stays.
 - `enabled` is true for every rule that is not disabled, so a pending rule shows no difference in
   `terraform plan`, and the gap is invisible from the plan alone. The provider warns when it reads
   a pending or rejected rule, and the computed `status` attribute shows it.
@@ -95,7 +96,7 @@ terraform import thoth_policy.hold_deletes dev/6ae1441907c1c31e7e44ca5a
 - `created_at` (String) Creation timestamp.
 - `id` (String) Resource ID: environment/policy_id.
 - `policy_id` (String) Policy rule ID assigned by Thoth.
-- `status` (String) pending, active, disabled or rejected. pending means Thoth is not enforcing the rule (or, for a change to a live rule, its new content) until a signed-in org admin approves it; the provider warns when it reads one.
+- `status` (String) pending, active, disabled or rejected. pending means Thoth is not enforcing the rule (or, for a change to a live rule, its new content: the live rule keeps enforcing its current content) until a signed-in org admin approves it; the provider warns when it reads one.
 - `tenant_id` (String) Tenant ID from provider configuration.
 - `updated_at` (String) Last update timestamp.
 

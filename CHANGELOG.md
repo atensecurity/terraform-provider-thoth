@@ -4,6 +4,21 @@ All notable changes to `terraform-provider-thoth` are documented in this file.
 
 ## Unreleased
 
+### Changed
+
+- **`thoth_policy`: a change to an active rule no longer takes it out of enforcement.** With the
+  next platform release, an API key's change to an active rule waits beside it as a pending
+  replacement and the active rule keeps enforcing its current content until a signed-in org admin
+  approves the change. The provider reads such a rule with the new content and `status = "pending"`,
+  so the apply and the next plan show no difference.
+- **`thoth_endpoint` with an API key: a looser value is refused, never dropped (platform).** A new
+  endpoint starts in `enforce`; `enforcement_mode` may only tighten, `status` may only be `online`
+  or `offline` (a quarantine is set and lifted elsewhere), and `agent_ids` may only keep or remove
+  agents. A looser value fails the apply with 403 `key_loosening_needs_person`; a signed-in org
+  admin with a recent second factor (`use_thothctl_session`) makes that change.
+- **`thoth_agent_enforcement`: `after_decline` may only get stricter with an API key (platform).**
+  `raise` < `stop` < `quarantine`, and a shorter `after_decline_minutes` is softer.
+
 ## 0.1.26 - 2026-12-09
 
 Requires platform: v0.6.50

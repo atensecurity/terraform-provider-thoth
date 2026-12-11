@@ -29,17 +29,45 @@ func (c *Client) ListPolicies(ctx context.Context, environment string) ([]map[st
 
 // GetPolicy reads one rule. GovAPI has no single-rule read, so it lists the
 // environment and returns a not-found APIError when the rule is gone.
+//
+// A change to an active rule that waits for an org admin's approval is stored
+// beside it as a pending replacement (replaces_policy_id), and the active rule
+// keeps enforcing its current content until then. GetPolicy then returns the
+// pending content under the active rule's id, with status pending and
+// live_status the active rule's status, so the rule reads as it was written
+// and as it will be once approved, and is not shown as drift.
 func (c *Client) GetPolicy(ctx context.Context, policyID, environment string) (map[string]any, error) {
 	policies, err := c.ListPolicies(ctx, environment)
 	if err != nil {
 		return nil, err
 	}
+	id := strings.TrimSpace(policyID)
+	var live map[string]any
 	for _, policy := range policies {
-		if id, _ := policy["id"].(string); id == strings.TrimSpace(policyID) {
-			return policy, nil
+		if rowID, _ := policy["id"].(string); rowID == id {
+			live = policy
+			break
 		}
 	}
-	return nil, &APIError{StatusCode: http.StatusNotFound, Code: "not_found", Message: "Policy not found"}
+	if live == nil {
+		return nil, &APIError{StatusCode: http.StatusNotFound, Code: "not_found", Message: "Policy not found"}
+	}
+	for _, policy := range policies {
+		replaces, _ := policy["replaces_policy_id"].(string)
+		status, _ := policy["status"].(string)
+		if replaces != id || status != "pending" {
+			continue
+		}
+		merged := make(map[string]any, len(policy)+1)
+		for k, v := range policy {
+			merged[k] = v
+		}
+		merged["id"] = id
+		merged["live_status"] = live["status"]
+		delete(merged, "replaces_policy_id")
+		return merged, nil
+	}
+	return live, nil
 }
 
 func (c *Client) CreatePolicy(ctx context.Context, environment string, payload map[string]any) (map[string]any, error) {

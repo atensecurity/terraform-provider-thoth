@@ -30,9 +30,9 @@ var _ resource.ResourceWithImportState = &policyResource{}
 
 // policyResource manages one policy rule in one environment. Every write
 // through an API key waits for a person: a new rule starts pending (an org
-// admin's key too), and a change to the content of a live rule puts it back
-// to pending, where Thoth does not enforce it, until a signed-in org admin
-// decides it. Terraform reports that in status (and a warning) and never
+// admin's key too), and a change to the content of a live rule waits beside it
+// as a pending replacement (the live rule keeps enforcing its current content)
+// until a signed-in org admin decides it. Terraform reports that in status (and a warning) and never
 // approves. enabled is true for anything not disabled, so a pending rule shows
 // no plan difference.
 type policyResource struct {
@@ -70,7 +70,7 @@ func (r *policyResource) Metadata(_ context.Context, req resource.MetadataReques
 
 func (r *policyResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Manages a policy rule in one environment (dev or prod). A rule written with an API key, which is how Terraform writes, always waits for a person: a new rule starts pending, and a change to what a live rule matches or does puts it back to pending, out of enforcement, until a signed-in org admin approves it. status shows that.",
+		Description: "Manages a policy rule in one environment (dev or prod). A rule written with an API key, which is how Terraform writes, always waits for a person: a new rule starts pending, and a change to what a live rule matches or does waits beside it, pending, while the live rule keeps enforcing its current content, until a signed-in org admin approves it (declined, the change is dropped). status shows that.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:      true,
@@ -152,7 +152,7 @@ func (r *policyResource) Schema(_ context.Context, _ resource.SchemaRequest, res
 				Default:     booldefault.StaticBool(true),
 				Description: "Whether the rule applies once it is approved. It is true for every rule that is not disabled, a pending one included, so a rule waiting for approval shows no difference in a plan: read status. A pending rule stays pending until a signed-in org admin approves it, and an API key cannot approve its own change or turn on a rule its owner wrote (403).",
 			},
-			"status":     schema.StringAttribute{Computed: true, Description: "pending, active, disabled or rejected. pending means Thoth is not enforcing the rule (or, for a change to a live rule, its new content) until a signed-in org admin approves it; the provider warns when it reads one."},
+			"status":     schema.StringAttribute{Computed: true, Description: "pending, active, disabled or rejected. pending means Thoth is not enforcing the rule (or, for a change to a live rule, its new content: the live rule keeps enforcing its current content) until a signed-in org admin approves it; the provider warns when it reads one."},
 			"created_at": schema.StringAttribute{Computed: true, Description: "Creation timestamp."},
 			"updated_at": schema.StringAttribute{Computed: true, Description: "Last update timestamp."},
 		},
