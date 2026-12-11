@@ -30,6 +30,25 @@ thothctl api-keys create --organization --permission write --permission key_issu
 A key that was already creating keys before this permission existed keeps doing so for 90 days, and a warning
 header says so. Keys created through this resource never hold `key_issuer` themselves.
 
+## Fleet enrolment key
+
+A fleet key whose only permission is `enroll` is an enrolment key. It lets a machine in that fleet register
+itself as an endpoint, and nothing else: it cannot ask for a decision, read or change configuration, or create
+other keys. Each registration must also present an agent-scoped key with `execute`; the endpoint lists only that
+agent, is created in the fleet's own scope, and a key-created endpoint can never start in a looser mode than
+`enforce`. `enroll` cannot be combined with any other permission. An issuer key can create one, like an
+`execute` key. Each enrolment key creates at most 1000 endpoints, and how fast it may create them is limited.
+
+```terraform
+resource "thoth_fleet_api_key" "laptops_enrolment" {
+  name            = "laptops-enrolment"
+  scope_target_id = "fleet-001"
+  permissions     = ["enroll"]
+}
+```
+
+The `thoth hook enrol` command that uses this key on a machine is planned, not available yet.
+
 ## Example Usage
 
 ```terraform
@@ -47,7 +66,7 @@ resource "thoth_fleet_api_key" "fleet_ops" {
 
 ### Required
 
-- `permissions` (List of String) Allowed permissions: read, write, execute.
+- `permissions` (List of String) Allowed permissions: read, write, execute; or enroll alone for a fleet enrolment key.
 - `scope_target_id` (String) Fleet ID targeted by this API key scope.
 
 ### Optional

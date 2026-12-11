@@ -61,6 +61,16 @@ func (r *scopedAPIKeyResource) Metadata(_ context.Context, req resource.Metadata
 
 func (r *scopedAPIKeyResource) isEndpoint() bool { return r.scopeLevel == apiKeyScopeEndpoint }
 
+// permissionsDescription names the permissions a key of this scope may hold. A
+// fleet key may instead be an enrolment key: enroll, alone (the server refuses
+// any other combination).
+func (r *scopedAPIKeyResource) permissionsDescription() string {
+	if r.scopeLevel == apiKeyScopeFleet {
+		return "Allowed permissions: read, write, execute; or enroll alone for a fleet enrolment key."
+	}
+	return "Allowed permissions: read, write, execute."
+}
+
 func (r *scopedAPIKeyResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		Description: "Creates and manages scoped JIT Thoth API keys.",
@@ -95,7 +105,7 @@ func (r *scopedAPIKeyResource) Schema(_ context.Context, _ resource.SchemaReques
 			"permissions": schema.ListAttribute{
 				Required:      true,
 				ElementType:   types.StringType,
-				Description:   "Allowed permissions: read, write, execute.",
+				Description:   r.permissionsDescription(),
 				PlanModifiers: []planmodifier.List{listplanmodifier.RequiresReplace()},
 			},
 			"ttl_seconds": schema.Int64Attribute{
