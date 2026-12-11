@@ -4,20 +4,31 @@ All notable changes to `terraform-provider-thoth` are documented in this file.
 
 ## Unreleased
 
+## 0.1.27 - 2026-12-11
+
+Upgrade before or with platform v0.6.53. The provider changes how it reads one resource; the other notes describe what
+that platform release refuses from an API key, so a plan that loosened these settings with a key now fails at apply.
+
 ### Changed
 
-- **`thoth_policy`: a change to an active rule no longer takes it out of enforcement.** With the
-  next platform release, an API key's change to an active rule waits beside it as a pending
-  replacement and the active rule keeps enforcing its current content until a signed-in org admin
-  approves the change. The provider reads such a rule with the new content and `status = "pending"`,
-  so the apply and the next plan show no difference.
-- **`thoth_endpoint` with an API key: a looser value is refused, never dropped (platform).** A new
-  endpoint starts in `enforce`; `enforcement_mode` may only tighten, `status` may only be `online`
-  or `offline` (a quarantine is set and lifted elsewhere), and `agent_ids` may only keep or remove
-  agents. A looser value fails the apply with 403 `key_loosening_needs_person`; a signed-in org
-  admin with a recent second factor (`use_thothctl_session`) makes that change.
-- **`thoth_agent_enforcement`: `after_decline` may only get stricter with an API key (platform).**
+- **`thoth_policy`: a change to an active rule no longer takes it out of enforcement.** With platform v0.6.53, an API
+  key's change to an active rule waits beside it as a pending replacement, and the active rule keeps enforcing its
+  current content until a signed-in org admin approves the change. The provider reads such a rule with the new content
+  and `status = "pending"`, so the apply and the next plan show no difference. Upgrade the provider before or with
+  that platform release.
+- **`thoth_endpoint` with an API key: a looser value is refused, never dropped (platform v0.6.53).** A new endpoint
+  starts in `enforce`; `enforcement_mode` may only tighten, `status` may only be `online` or `offline` (a quarantine
+  is set and lifted elsewhere), and `agent_ids` may only keep or remove agents. A looser value fails the apply with 403
+  `key_loosening_needs_person`; a signed-in org admin with a recent second factor (`use_thothctl_session`) makes that
+  change.
+- **`thoth_agent_enforcement`: `after_decline` may only get stricter with an API key (platform v0.6.53).**
   `raise` < `stop` < `quarantine`, and a shorter `after_decline_minutes` is softer.
+
+### Added
+
+- **`thoth_fleet_api_key` can create a fleet enrolment key (platform v0.6.53).** Set `permissions = ["enroll"]`, with
+  no other permission. The key only lets a machine in that fleet add itself to your endpoint inventory, together with
+  its agent key, with `thoth hook enrol` in `thoth` 0.4.5 on a dedicated or customer-hosted deployment.
 
 ## 0.1.26 - 2026-12-09
 
