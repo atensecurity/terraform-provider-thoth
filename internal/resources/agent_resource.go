@@ -47,8 +47,10 @@ func (r *agentResource) Schema(_ context.Context, _ resource.SchemaRequest, resp
 	resp.Schema = schema.Schema{
 		Description: "A registered agent: its display name, owner and the tools it is meant to use. Registering an agent " +
 			"lets you set its mode (`thoth_agent_enforcement`), profile (`thoth_pack_assignment`) and tool declarations. " +
-			"This resource sends no mode: a new agent starts in observe (Thoth records what enforcing would decide and " +
-			"allows every action), or in enforce when the workspace's organisation floor requires it. Updating it never " +
+			"This resource sends no mode: a new agent Thoth has never governed (no policy, endpoint, discovered record or " +
+			"decision) starts in observe (Thoth records what enforcing would decide and allows every action), unless the " +
+			"workspace's organisation floor requires enforce; any other agent keeps its policy, which enforces by default. " +
+			"Updating it never " +
 			"changes the agent's mode or a quarantine. Thoth keeps an agent's registration with its decision " +
 			"history, so destroying this resource only removes it from Terraform state.",
 		Attributes: map[string]schema.Attribute{
