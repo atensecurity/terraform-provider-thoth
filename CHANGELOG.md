@@ -4,6 +4,12 @@ All notable changes to `terraform-provider-thoth` are documented in this file.
 
 ## Unreleased
 
+## 0.1.28 - 2026-12-12
+
+Upgrade with platform v0.6.54. The provider changes how it destroys one resource and adds one setting; the other notes
+describe what that platform release does, so an apply that switched an agent with no approved scope to `enforce` now
+fails.
+
 ### Added
 
 - `thoth_org_security_settings`: `held_action_slack_approval` shows whether approving held actions from Slack is on
@@ -17,13 +23,6 @@ All notable changes to `terraform-provider-thoth` are documented in this file.
   agent's calls pass Thoth's identity check, so the agent can be switched to `enforce`; it does not let a tool run
   without a hold. To let specific tools run without a hold, an org admin approves a policy rule that grants them
   (`thoth_policy` `allowed_tools`). Nothing else changes.
-
-## 0.1.28 - 2026-12-12
-
-Upgrade with platform v0.6.54. The provider changes how it destroys one resource; the other notes describe what that
-platform release does, so an apply that switched an agent with no approved scope to `enforce` now fails.
-
-### Changed
 
 - `thoth_browser_policy`: a policy in `monitor` (the default) no longer blocks anything. GovAPI now compiles it to an
   empty policy, so `compiled_policy_json` is `{}`, and `thothctl browser sync` prints the extensions it would block,
