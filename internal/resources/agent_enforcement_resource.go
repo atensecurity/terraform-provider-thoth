@@ -59,7 +59,8 @@ func (r *agentEnforcementResource) Schema(_ context.Context, _ resource.SchemaRe
 	resp.Schema = schema.Schema{
 		Description: "An agent's enforcement mode. In `observe` Thoth evaluates every action, records what enforcing " +
 			"would have decided (see the agent's observe summary) and allows it; in `enforce` decisions apply. " +
-			"Destroying this resource returns the agent to `enforce`, which is what every default policy does. " +
+			"Without this resource, a newly registered agent starts in `observe`, or in `enforce` when the workspace's " +
+			"organisation floor requires it. Destroying this resource returns the agent to `enforce`, which is what every default policy does. " +
 			"`enforce` needs an approved scope: the agent's `thoth_agent` `approved_scope`, or a `thoth_policy` that grants " +
 			"`allowed_tools`. Without one every call would be refused, so Thoth refuses the switch and the apply fails with " +
 			"`agent_scope_required_for_enforce`; set the scope (for example with `depends_on` the `thoth_agent`) and apply again. " +

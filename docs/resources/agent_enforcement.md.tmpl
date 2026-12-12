@@ -17,6 +17,10 @@ resource "thoth_agent_enforcement" "billing" {
 }
 ```
 
+Without this resource, a newly registered agent starts in `observe`, or in `enforce` when the workspace's
+organisation floor requires it. An agent registered earlier without a mode keeps running its default policy, which
+enforces.
+
 `enforce` needs an approved scope. Give the agent one first, on its `thoth_agent` (`approved_scope`) or with a
 `thoth_policy` that grants `allowed_tools`; otherwise every call would be refused, and the apply fails with
 `agent_scope_required_for_enforce`.
