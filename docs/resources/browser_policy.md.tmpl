@@ -9,6 +9,10 @@ description: |-
 
 Creates and updates browser policy objects.
 
+Only `enforcement_mode = "enforce"` changes a browser. A `monitor` policy (the default) reports what it would
+block: `compiled_policy_json` is `{}`, and `thothctl browser sync` prints the extensions it would block and writes
+nothing to the browser, removing a policy file it wrote while the policy enforced.
+
 ## Example Usage
 
 ```terraform

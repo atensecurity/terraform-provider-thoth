@@ -25,7 +25,7 @@ Manages browser policy definitions for a tenant/provider.
 
 - `active` (Boolean) Whether the policy is active.
 - `created_by` (String) Override created_by audit value.
-- `enforcement_mode` (String) Policy mode: monitor or enforce.
+- `enforcement_mode` (String) Policy mode: monitor (the default) or enforce. A monitor policy only reports: GovAPI compiles it to an empty policy, and thothctl browser sync prints the extensions it would block, writes nothing to the browser, and removes a policy file it wrote while the policy enforced. Only enforce writes the policy.
 - `metadata_json` (String) Arbitrary metadata JSON object.
 - `policy_id` (String) Policy ID. If omitted on create, GovAPI generates one.
 - `updated_by` (String) Override updated_by audit value.
@@ -33,7 +33,7 @@ Manages browser policy definitions for a tenant/provider.
 
 ### Read-Only
 
-- `compiled_policy_json` (String) Compiled provider-native policy JSON from GovAPI.
+- `compiled_policy_json` (String) Compiled provider-native policy JSON from GovAPI. Empty ({}) unless enforcement_mode is enforce.
 - `created_at` (String) Creation timestamp.
 - `id` (String) Resource identifier (policy ID).
 - `tenant_id` (String) Tenant ID from provider configuration.

@@ -6,6 +6,11 @@ All notable changes to `terraform-provider-thoth` are documented in this file.
 
 ### Changed
 
+- `thoth_browser_policy`: a policy in `monitor` (the default) no longer blocks anything. GovAPI now compiles it to an
+  empty policy, so `compiled_policy_json` is `{}`, and `thothctl browser sync` prints the extensions it would block,
+  writes nothing to the browser and removes a policy file it wrote while the policy enforced. Set
+  `enforcement_mode = "enforce"` for the policy to be applied. The attribute descriptions say so.
+
 - `thoth_agent_enforcement`: Thoth now refuses `enforce` for an agent with no approved scope, because every one of its
   calls would be refused. The apply fails with `agent_scope_required_for_enforce` and says what to set: give the agent
   an `approved_scope` on its `thoth_agent`, or a `thoth_policy` that grants `allowed_tools`, then apply again.
