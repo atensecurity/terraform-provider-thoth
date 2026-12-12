@@ -4,6 +4,13 @@ All notable changes to `terraform-provider-thoth` are documented in this file.
 
 ## Unreleased
 
+### Changed
+
+- `thoth_agent` and `thoth_agent_enforcement`: the descriptions now say what an approved scope does. It lets the
+  agent's calls pass Thoth's identity check, so the agent can be switched to `enforce`; it does not let a tool run
+  without a hold. To let specific tools run without a hold, an org admin approves a policy rule that grants them
+  (`thoth_policy` `allowed_tools`). Nothing else changes.
+
 ## 0.1.28 - 2026-12-12
 
 Upgrade with platform v0.6.54. The provider changes how it destroys one resource; the other notes describe what that

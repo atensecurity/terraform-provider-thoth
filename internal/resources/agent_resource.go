@@ -78,7 +78,10 @@ func (r *agentResource) Schema(_ context.Context, _ resource.SchemaRequest, resp
 				Computed:    true,
 				ElementType: types.StringType,
 				Default:     setdefault.StaticValue(types.SetValueMust(types.StringType, []attr.Value{})),
-				Description: "Tool names the agent is meant to use; the rules weigh calls outside it as out of scope.",
+				Description: "Tool names the agent is meant to use; the rules weigh calls outside it as out of scope. " +
+					"A scope (names other than `*`) lets the agent's calls pass Thoth's identity check in `enforce`, so `thoth_agent_enforcement` can switch it; " +
+					"it does not by itself let a tool run without a hold, because a key can set it. To let specific tools run without a hold, " +
+					"an org admin approves a policy rule that grants them (`thoth_policy` `allowed_tools`, `thothctl governance policies`, or the MCP tool `preview_policy_rule`).",
 			},
 			"status": schema.StringAttribute{
 				Computed:      true,

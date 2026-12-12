@@ -26,6 +26,11 @@ such an agent, set this resource to `observe` (a key cannot; a signed-in admin c
 `thoth_policy` that grants `allowed_tools`; otherwise every call would be refused, and the apply fails with
 `agent_scope_required_for_enforce`.
 
+An approved scope only lets the agent's calls pass Thoth's identity check in `enforce`. It does not let a tool run
+without a hold: Thoth does not trust the registered scope to allow a call, because an API key can set it. To let
+specific tools run without a hold, an org admin approves a policy rule that grants them: a `thoth_policy` with
+`allowed_tools`, `thothctl governance policies`, or the MCP tool `preview_policy_rule`.
+
 ```terraform
 resource "thoth_agent" "billing" {
   agent_id       = "billing-agent"

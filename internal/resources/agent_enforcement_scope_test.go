@@ -29,7 +29,7 @@ func newScopeRefusingEnforcementResource(t *testing.T) *agentEnforcementResource
 			_ = json.NewEncoder(w).Encode(map[string]any{
 				"error": "agent_scope_required_for_enforce",
 				"message": "Agent billing has no approved scope, so in enforce every one of its calls would be refused " +
-					"(the identity check needs a privilege scope). Give it approved tools first: set approved_scope on its Terraform thoth_agent resource.",
+					"(the identity check needs a privilege scope). Give it a scope first: set approved_scope on its Terraform thoth_agent resource. An approved scope lets the agent's calls pass the identity check in enforce; it does not let a tool run without a hold.",
 				"agent_ids": []string{"billing"},
 				"setting":   "approved_scope",
 			})

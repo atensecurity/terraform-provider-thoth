@@ -3,12 +3,12 @@
 page_title: "thoth_agent_enforcement Resource - thoth"
 subcategory: ""
 description: |-
-  An agent's enforcement mode. In observe Thoth evaluates every action, records what enforcing would have decided (see the agent's observe summary) and allows it; in enforce decisions apply. Without this resource, a newly registered agent that Thoth has never governed starts in observe, or in enforce when the workspace's organisation floor requires it; any other agent keeps its policy. Destroying this resource returns the agent to enforce, which is what every default policy does. enforce needs an approved scope: the agent's thoth_agent approved_scope, or a thoth_policy that grants allowed_tools. Without one every call would be refused, so Thoth refuses the switch and the apply fails with agent_scope_required_for_enforce; set the scope (for example with depends_on the thoth_agent) and apply again. Destroying the resource for such an agent leaves it in observe, with a warning.
+  An agent's enforcement mode. In observe Thoth evaluates every action, records what enforcing would have decided (see the agent's observe summary) and allows it; in enforce decisions apply. Without this resource, a newly registered agent that Thoth has never governed starts in observe, or in enforce when the workspace's organisation floor requires it; any other agent keeps its policy. Destroying this resource returns the agent to enforce, which is what every default policy does. enforce needs an approved scope: the agent's thoth_agent approved_scope, or a thoth_policy that grants allowed_tools. Without one every call would be refused, so Thoth refuses the switch and the apply fails with agent_scope_required_for_enforce; set the scope (for example with depends_on the thoth_agent) and apply again. The scope only lets the agent's calls pass the identity check; it does not let a tool run without a hold. To let specific tools run without a hold, an org admin approves a policy rule that grants them (thoth_policy). Destroying the resource for such an agent leaves it in observe, with a warning.
 ---
 
 # thoth_agent_enforcement (Resource)
 
-An agent's enforcement mode. In `observe` Thoth evaluates every action, records what enforcing would have decided (see the agent's observe summary) and allows it; in `enforce` decisions apply. Without this resource, a newly registered agent that Thoth has never governed starts in `observe`, or in `enforce` when the workspace's organisation floor requires it; any other agent keeps its policy. Destroying this resource returns the agent to `enforce`, which is what every default policy does. `enforce` needs an approved scope: the agent's `thoth_agent` `approved_scope`, or a `thoth_policy` that grants `allowed_tools`. Without one every call would be refused, so Thoth refuses the switch and the apply fails with `agent_scope_required_for_enforce`; set the scope (for example with `depends_on` the `thoth_agent`) and apply again. Destroying the resource for such an agent leaves it in `observe`, with a warning.
+An agent's enforcement mode. In `observe` Thoth evaluates every action, records what enforcing would have decided (see the agent's observe summary) and allows it; in `enforce` decisions apply. Without this resource, a newly registered agent that Thoth has never governed starts in `observe`, or in `enforce` when the workspace's organisation floor requires it; any other agent keeps its policy. Destroying this resource returns the agent to `enforce`, which is what every default policy does. `enforce` needs an approved scope: the agent's `thoth_agent` `approved_scope`, or a `thoth_policy` that grants `allowed_tools`. Without one every call would be refused, so Thoth refuses the switch and the apply fails with `agent_scope_required_for_enforce`; set the scope (for example with `depends_on` the `thoth_agent`) and apply again. The scope only lets the agent's calls pass the identity check; it does not let a tool run without a hold. To let specific tools run without a hold, an org admin approves a policy rule that grants them (`thoth_policy`). Destroying the resource for such an agent leaves it in `observe`, with a warning.
 
 ## Example Usage
 
@@ -29,7 +29,7 @@ resource "thoth_agent_enforcement" "billing" {
 ### Required
 
 - `agent_id` (String) The registered agent.
-- `enforcement_mode` (String) `observe` (evaluate and record, allow everything) or `enforce` (decisions apply). `enforce` is refused while the agent has no approved scope.
+- `enforcement_mode` (String) `observe` (evaluate and record, allow everything) or `enforce` (decisions apply). `enforce` is refused while the agent has no approved scope; a scope does not let tools run without a hold.
 
 ### Optional
 

@@ -64,6 +64,8 @@ func (r *agentEnforcementResource) Schema(_ context.Context, _ resource.SchemaRe
 			"`enforce` needs an approved scope: the agent's `thoth_agent` `approved_scope`, or a `thoth_policy` that grants " +
 			"`allowed_tools`. Without one every call would be refused, so Thoth refuses the switch and the apply fails with " +
 			"`agent_scope_required_for_enforce`; set the scope (for example with `depends_on` the `thoth_agent`) and apply again. " +
+			"The scope only lets the agent's calls pass the identity check; it does not let a tool run without a hold. To let specific tools run " +
+			"without a hold, an org admin approves a policy rule that grants them (`thoth_policy`). " +
 			"Destroying the resource for such an agent leaves it in `observe`, with a warning.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
@@ -78,7 +80,7 @@ func (r *agentEnforcementResource) Schema(_ context.Context, _ resource.SchemaRe
 			},
 			"enforcement_mode": schema.StringAttribute{
 				Required:    true,
-				Description: "`observe` (evaluate and record, allow everything) or `enforce` (decisions apply). `enforce` is refused while the agent has no approved scope.",
+				Description: "`observe` (evaluate and record, allow everything) or `enforce` (decisions apply). `enforce` is refused while the agent has no approved scope; a scope does not let tools run without a hold.",
 				Validators:  []validator.String{stringvalidator.OneOf("observe", "enforce")},
 			},
 			"high_risk_action": schema.StringAttribute{
