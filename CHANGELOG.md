@@ -4,6 +4,11 @@ All notable changes to `terraform-provider-thoth` are documented in this file.
 
 ## Unreleased
 
+## 0.1.28 - 2026-12-12
+
+Upgrade with platform v0.6.54. The provider changes how it destroys one resource; the other notes describe what that
+platform release does, so an apply that switched an agent with no approved scope to `enforce` now fails.
+
 ### Changed
 
 - `thoth_browser_policy`: a policy in `monitor` (the default) no longer blocks anything. GovAPI now compiles it to an
