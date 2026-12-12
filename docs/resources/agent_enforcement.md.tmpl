@@ -16,3 +16,19 @@ resource "thoth_agent_enforcement" "billing" {
   # after_decline_minutes = 30      # with raise: 5 to 1440
 }
 ```
+
+`enforce` needs an approved scope. Give the agent one first, on its `thoth_agent` (`approved_scope`) or with a
+`thoth_policy` that grants `allowed_tools`; otherwise every call would be refused, and the apply fails with
+`agent_scope_required_for_enforce`.
+
+```terraform
+resource "thoth_agent" "billing" {
+  agent_id       = "billing-agent"
+  approved_scope = ["invoices.read", "invoices.create"]
+}
+
+resource "thoth_agent_enforcement" "billing" {
+  agent_id         = thoth_agent.billing.agent_id
+  enforcement_mode = "enforce"
+}
+```

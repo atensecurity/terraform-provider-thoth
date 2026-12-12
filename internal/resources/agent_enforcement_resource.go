@@ -2,6 +2,7 @@ package resources
 
 import (
 	"context"
+	"errors"
 	"strings"
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
@@ -58,7 +59,11 @@ func (r *agentEnforcementResource) Schema(_ context.Context, _ resource.SchemaRe
 	resp.Schema = schema.Schema{
 		Description: "An agent's enforcement mode. In `observe` Thoth evaluates every action, records what enforcing " +
 			"would have decided (see the agent's observe summary) and allows it; in `enforce` decisions apply. " +
-			"Destroying this resource returns the agent to `enforce`, which is what every default policy does.",
+			"Destroying this resource returns the agent to `enforce`, which is what every default policy does. " +
+			"`enforce` needs an approved scope: the agent's `thoth_agent` `approved_scope`, or a `thoth_policy` that grants " +
+			"`allowed_tools`. Without one every call would be refused, so Thoth refuses the switch and the apply fails with " +
+			"`agent_scope_required_for_enforce`; set the scope (for example with `depends_on` the `thoth_agent`) and apply again. " +
+			"Destroying the resource for such an agent leaves it in `observe`, with a warning.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:      true,
@@ -72,7 +77,7 @@ func (r *agentEnforcementResource) Schema(_ context.Context, _ resource.SchemaRe
 			},
 			"enforcement_mode": schema.StringAttribute{
 				Required:    true,
-				Description: "`observe` (evaluate and record, allow everything) or `enforce` (decisions apply).",
+				Description: "`observe` (evaluate and record, allow everything) or `enforce` (decisions apply). `enforce` is refused while the agent has no approved scope.",
 				Validators:  []validator.String{stringvalidator.OneOf("observe", "enforce")},
 			},
 			"high_risk_action": schema.StringAttribute{
@@ -164,6 +169,13 @@ func (r *agentEnforcementResource) Delete(ctx context.Context, req resource.Dele
 		return
 	}
 	_, err := r.client.UpdateAgentEnforcement(ctx, state.AgentID.ValueString(), agentEnforcementDefaultMode, agentEnforcementDefaultHighRisk, agentEnforcementDefaultAfterDecline, agentEnforcementDefaultMinutes)
+	if isAgentScopeRequired(err) {
+		// The agent has no approved scope, so Thoth will not put it in enforce, where every call would be refused.
+		// Leave it where it is rather than fail the destroy.
+		resp.Diagnostics.AddWarning("Agent left in its current mode", "Thoth did not return agent "+state.AgentID.ValueString()+
+			" to enforce: "+err.Error()+" The resource is removed from state; the agent keeps its current mode.")
+		return
+	}
 	if err != nil && !client.IsNotFound(err) {
 		resp.Diagnostics.AddError("Error returning the agent to enforce", err.Error())
 	}
@@ -191,6 +203,12 @@ func (r *agentEnforcementResource) apply(ctx context.Context, plan agentEnforcem
 		next.AfterDeclineMin = plan.AfterDeclineMin
 	}
 	return next, nil
+}
+
+// isAgentScopeRequired is Thoth's refusal to put an agent with no approved scope in enforce.
+func isAgentScopeRequired(err error) bool {
+	var apiErr *client.APIError
+	return errors.As(err, &apiErr) && apiErr.Code == "agent_scope_required_for_enforce"
 }
 
 func flattenAgentEnforcement(out map[string]any, agentID string) agentEnforcementModel {

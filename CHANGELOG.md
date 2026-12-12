@@ -4,6 +4,13 @@ All notable changes to `terraform-provider-thoth` are documented in this file.
 
 ## Unreleased
 
+### Changed
+
+- `thoth_agent_enforcement`: Thoth now refuses `enforce` for an agent with no approved scope, because every one of its
+  calls would be refused. The apply fails with `agent_scope_required_for_enforce` and says what to set: give the agent
+  an `approved_scope` on its `thoth_agent`, or a `thoth_policy` that grants `allowed_tools`, then apply again.
+  Destroying the resource for such an agent no longer fails: the agent keeps its current mode and the provider warns.
+
 ## 0.1.27 - 2026-12-11
 
 Upgrade before or with platform v0.6.53. The provider changes how it reads one resource; the other notes describe what
