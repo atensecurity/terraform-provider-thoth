@@ -8,6 +8,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework-validators/int64validator"
 	"github.com/hashicorp/terraform-plugin-framework-validators/setvalidator"
+	"github.com/hashicorp/terraform-plugin-framework-validators/stringvalidator"
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
@@ -42,13 +43,14 @@ type orgSecuritySettingsResource struct {
 }
 
 type orgSecuritySettingsModel struct {
-	ID                    types.String `tfsdk:"id"`
-	TenantID              types.String `tfsdk:"tenant_id"`
-	RequireMFA            types.Bool   `tfsdk:"require_mfa"`
-	SessionTimeoutMinutes types.Int64  `tfsdk:"session_timeout_minutes"`
-	IPAllowlist           types.Set    `tfsdk:"ip_allowlist"`
-	UpdatedAt             types.String `tfsdk:"updated_at"`
-	UpdatedBy             types.String `tfsdk:"updated_by"`
+	ID                      types.String `tfsdk:"id"`
+	TenantID                types.String `tfsdk:"tenant_id"`
+	RequireMFA              types.Bool   `tfsdk:"require_mfa"`
+	SessionTimeoutMinutes   types.Int64  `tfsdk:"session_timeout_minutes"`
+	IPAllowlist             types.Set    `tfsdk:"ip_allowlist"`
+	HeldActionSlackApproval types.String `tfsdk:"held_action_slack_approval"`
+	UpdatedAt               types.String `tfsdk:"updated_at"`
+	UpdatedBy               types.String `tfsdk:"updated_by"`
 }
 
 func NewOrgSecuritySettingsResource() resource.Resource {
@@ -101,6 +103,16 @@ func (r *orgSecuritySettingsResource) Schema(_ context.Context, _ resource.Schem
 					setvalidator.SizeAtMost(orgIPAllowlistMax),
 					setvalidator.ValueStringsAre(canonicalCIDRValidator{}),
 				},
+			},
+			"held_action_slack_approval": schema.StringAttribute{
+				Optional: true,
+				Computed: true,
+				Description: "Whether a linked approver may approve held actions from Slack on a customer-hosted stack " +
+					"without a fresh sign-in: `require_fresh_sign_in` (the default) or `allow`. Terraform can only set " +
+					"`require_fresh_sign_in`, which turns it off: turning it on is a signed-in org admin's decision with a " +
+					"fresh sign-in, and GovAPI refuses it from an API key. Left out, the current value is kept and shown.",
+				Validators:    []validator.String{stringvalidator.OneOf("require_fresh_sign_in")},
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()},
 			},
 			"updated_at": schema.StringAttribute{
 				Computed:    true,
@@ -207,6 +219,10 @@ func (r *orgSecuritySettingsResource) apply(ctx context.Context, plan orgSecurit
 		"session_timeout_minutes": plan.SessionTimeoutMinutes.ValueInt64(),
 		"ip_allowlist":            allowlist,
 	}
+	// Only when configured: left out, GovAPI keeps the current value. Terraform can only turn it off.
+	if !plan.HeldActionSlackApproval.IsNull() && !plan.HeldActionSlackApproval.IsUnknown() {
+		payload["held_action_slack_approval"] = plan.HeldActionSlackApproval.ValueString()
+	}
 	out, err := r.client.UpdateOrgSecuritySettings(ctx, payload)
 	if err != nil {
 		diags.AddError("Error saving org security settings", orgSecurityHint(err))
@@ -232,12 +248,13 @@ func orgSecurityHint(err error) string {
 func flattenOrgSecuritySettings(out map[string]any, tenantID string) (orgSecuritySettingsModel, diag.Diagnostics) {
 	var diags diag.Diagnostics
 	state := orgSecuritySettingsModel{
-		ID:                    types.StringValue(tenantID),
-		TenantID:              types.StringValue(tenantID),
-		RequireMFA:            types.BoolValue(tfhelpers.GetBool(out, "require_mfa")),
-		SessionTimeoutMinutes: types.Int64Value(tfhelpers.GetInt64(out, "session_timeout_minutes")),
-		UpdatedAt:             stringValueFromMap(out, "updated_at"),
-		UpdatedBy:             stringValueFromMap(out, "updated_by"),
+		ID:                      types.StringValue(tenantID),
+		TenantID:                types.StringValue(tenantID),
+		RequireMFA:              types.BoolValue(tfhelpers.GetBool(out, "require_mfa")),
+		SessionTimeoutMinutes:   types.Int64Value(tfhelpers.GetInt64(out, "session_timeout_minutes")),
+		UpdatedAt:               stringValueFromMap(out, "updated_at"),
+		UpdatedBy:               stringValueFromMap(out, "updated_by"),
+		HeldActionSlackApproval: stringValueFromMap(out, "held_action_slack_approval"),
 	}
 	values := []attr.Value{}
 	if raw, ok := out["ip_allowlist"].([]any); ok {

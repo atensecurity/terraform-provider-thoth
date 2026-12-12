@@ -34,6 +34,10 @@ resource "thoth_org_security_settings" "this" {
   background polling cannot extend it. An expired sign-in is ended and the person signs in again.
 - `ip_allowlist`: applies to people and API keys, including the key this provider uses. GovAPI
   refuses a list that would block the address saving it.
+- `held_action_slack_approval`: on a customer-hosted stack whose own Slack app runs through its Slack
+  connector, whether a linked approver may approve from Slack without a fresh sign-in. Terraform can
+  only turn it off (`require_fresh_sign_in`); a signed-in org admin turns it on with a fresh sign-in.
+  Denying from Slack never needs it.
 
 Changing this resource with a signed-in user's credentials needs a recent second factor; with a
 Thoth API key it needs a key with write permission.
@@ -43,6 +47,7 @@ Thoth API key it needs a key with write permission.
 
 ### Optional
 
+- `held_action_slack_approval` (String) Whether a linked approver may approve held actions from Slack on a customer-hosted stack without a fresh sign-in: `require_fresh_sign_in` (the default) or `allow`. Terraform can only set `require_fresh_sign_in`, which turns it off: turning it on is a signed-in org admin's decision with a fresh sign-in, and GovAPI refuses it from an API key. Left out, the current value is kept and shown.
 - `ip_allowlist` (Set of String) CIDR ranges people and API keys may connect from, at most 100. Empty allows any network. Write each range in canonical form, such as `203.0.113.7/32` or `198.51.100.0/24`. The list must include the address this Terraform run connects from, or GovAPI refuses it.
 - `require_mfa` (Boolean) Require a second factor on every sign-in session (dashboard, thothctl and MCP). Sessions without one are asked to verify; API keys are not affected. Default `false`.
 - `session_timeout_minutes` (Number) How long a sign-in lasts before people must sign in again, from 15 to 43200 (30 days). It is an absolute lifetime, not an idle timeout. Default 720 (12 hours).

@@ -4,6 +4,13 @@ All notable changes to `terraform-provider-thoth` are documented in this file.
 
 ## Unreleased
 
+### Added
+
+- `thoth_org_security_settings`: `held_action_slack_approval` shows whether approving held actions from Slack is on
+  for a customer-hosted deployment, and Terraform can set `require_fresh_sign_in` to turn it off. Turning it on
+  (`allow`) is a signed-in org admin's decision with a fresh sign-in; Thoth refuses it from an API key, so Terraform
+  cannot turn it on. Left out, the current value is kept.
+
 ### Changed
 
 - `thoth_agent` and `thoth_agent_enforcement`: the descriptions now say what an approved scope does. It lets the
