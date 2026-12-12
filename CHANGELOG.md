@@ -15,7 +15,8 @@ All notable changes to `terraform-provider-thoth` are documented in this file.
   calls would be refused. The apply fails with `agent_scope_required_for_enforce` and says what to set: give the agent
   an `approved_scope` on its `thoth_agent`, or a `thoth_policy` that grants `allowed_tools`, then apply again.
   Destroying the resource for such an agent no longer fails: the agent keeps its current mode and the provider warns.
-- `thoth_agent`: a new agent that Thoth has never governed (no policy, endpoint, discovered record or decision),
+- `thoth_agent`: a new agent that Thoth has never governed (no policy, endpoint, discovered record or decided call,
+  whether or not decision capture is on),
   created without a `thoth_agent_enforcement`, now starts in `observe` (Thoth records what enforcing would decide and
   allows every action), or in `enforce` when the workspace's organisation floor requires it. It used to run its default
   policy, which enforces, so an agent with no approved scope had every call refused. Any other agent, including one
