@@ -84,7 +84,11 @@ func (r *recipientPolicyResource) Schema(_ context.Context, _ resource.SchemaReq
 			"the workspace step up for a person's approval. Forwards, shares and exports step up for any address " +
 			"outside `internal_domains`; plain sends also accept `allowed_external_domains`. A recipient that is not " +
 			"an address steps up unless it is in `allowed_destinations`. Destroying this resource returns the " +
-			"workspace to the defaults: `observe`, with its sign-in domains as internal.",
+			"workspace to the defaults: `observe`, with its sign-in domains as internal. Run with an API key, a change " +
+			"that loosens anything (a mode toward `off`, a new internal or allowed external domain, a new allowed " +
+			"destination, or switching between listed internal domains and the sign-in domains) is not applied: Thoth " +
+			"holds it for a signed-in org admin and the apply fails with the pending change's id. A change that only " +
+			"tightens applies at once.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:      true,
@@ -161,7 +165,7 @@ func (r *recipientPolicyResource) Create(ctx context.Context, req resource.Creat
 	}
 	next, err := r.applyPlan(ctx, plan, &resp.Diagnostics)
 	if err != nil {
-		resp.Diagnostics.AddError("Error setting the recipient policy", err.Error())
+		addHeldSettingsError(&resp.Diagnostics, "Recipient policy", "Error setting the recipient policy", err)
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &next)...)
@@ -185,15 +189,20 @@ func (r *recipientPolicyResource) Update(ctx context.Context, req resource.Updat
 	}
 	next, err := r.applyPlan(ctx, plan, &resp.Diagnostics)
 	if err != nil {
-		resp.Diagnostics.AddError("Error updating the recipient policy", err.Error())
+		addHeldSettingsError(&resp.Diagnostics, "Recipient policy", "Error updating the recipient policy", err)
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &next)...)
 }
 
-// Delete returns the workspace to the defaults rather than leaving whatever Terraform last set.
+// Delete returns the workspace to the defaults rather than leaving whatever Terraform last set. Run with an API key, a
+// restore that loosens (enforce to observe, or listed internal domains back to the sign-in domains) is held for an
+// admin's approval; Terraform stops managing the setting and says so.
 func (r *recipientPolicyResource) Delete(ctx context.Context, _ resource.DeleteRequest, resp *resource.DeleteResponse) {
 	if _, err := r.client.UpdateRecipientPolicy(ctx, recipientPolicyDefaultMode, []string{}, []string{}, []string{}); err != nil {
+		if warnHeldSettingsRestore(&resp.Diagnostics, "recipient policy", err) {
+			return
+		}
 		resp.Diagnostics.AddError("Error restoring the default recipient policy", err.Error())
 	}
 }

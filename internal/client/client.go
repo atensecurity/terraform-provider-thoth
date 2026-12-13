@@ -1088,7 +1088,9 @@ func (c *Client) GetRecipientPolicy(ctx context.Context) (map[string]any, error)
 	return out, err
 }
 
-// UpdateRecipientPolicy sets the guard's mode and lists; each list replaces the stored one.
+// UpdateRecipientPolicy sets the guard's mode and lists; each list replaces the stored one. A change made with an API
+// key that loosens anything is not applied: Thoth holds it for a signed-in org admin, and this returns a
+// *SettingsChangePendingError naming it.
 func (c *Client) UpdateRecipientPolicy(ctx context.Context, mode string, internalDomains, allowedExternalDomains, allowedDestinations []string) (map[string]any, error) {
 	out := map[string]any{}
 	payload := map[string]any{
@@ -1097,8 +1099,13 @@ func (c *Client) UpdateRecipientPolicy(ctx context.Context, mode string, interna
 		"allowed_external_domains": allowedExternalDomains,
 		"allowed_destinations":     allowedDestinations,
 	}
-	err := c.doJSON(ctx, http.MethodPut, c.tenantPath("settings/recipient-policy"), nil, payload, &out, false)
-	return out, err
+	if err := c.doJSON(ctx, http.MethodPut, c.tenantPath("settings/recipient-policy"), nil, payload, &out, false); err != nil {
+		return out, err
+	}
+	if pending := settingsChangePendingFrom(out); pending != nil {
+		return out, pending
+	}
+	return out, nil
 }
 
 func (c *Client) ListBillingInvoices(ctx context.Context, query map[string]string) (map[string]any, error) {

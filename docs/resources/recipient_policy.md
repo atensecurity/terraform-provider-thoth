@@ -3,12 +3,12 @@
 page_title: "thoth_recipient_policy Resource - thoth"
 subcategory: ""
 description: |-
-  The outside-recipient guard: whether sends, shares and invitations an agent addresses outside the workspace step up for a person's approval. Forwards, shares and exports step up for any address outside internal_domains; plain sends also accept allowed_external_domains. A recipient that is not an address steps up unless it is in allowed_destinations. Destroying this resource returns the workspace to the defaults: observe, with its sign-in domains as internal.
+  The outside-recipient guard: whether sends, shares and invitations an agent addresses outside the workspace step up for a person's approval. Forwards, shares and exports step up for any address outside internal_domains; plain sends also accept allowed_external_domains. A recipient that is not an address steps up unless it is in allowed_destinations. Destroying this resource returns the workspace to the defaults: observe, with its sign-in domains as internal. Run with an API key, a change that loosens anything (a mode toward off, a new internal or allowed external domain, a new allowed destination, or switching between listed internal domains and the sign-in domains) is not applied: Thoth holds it for a signed-in org admin and the apply fails with the pending change's id. A change that only tightens applies at once.
 ---
 
 # thoth_recipient_policy (Resource)
 
-The outside-recipient guard: whether sends, shares and invitations an agent addresses outside the workspace step up for a person's approval. Forwards, shares and exports step up for any address outside `internal_domains`; plain sends also accept `allowed_external_domains`. A recipient that is not an address steps up unless it is in `allowed_destinations`. Destroying this resource returns the workspace to the defaults: `observe`, with its sign-in domains as internal.
+The outside-recipient guard: whether sends, shares and invitations an agent addresses outside the workspace step up for a person's approval. Forwards, shares and exports step up for any address outside `internal_domains`; plain sends also accept `allowed_external_domains`. A recipient that is not an address steps up unless it is in `allowed_destinations`. Destroying this resource returns the workspace to the defaults: `observe`, with its sign-in domains as internal. Run with an API key, a change that loosens anything (a mode toward `off`, a new internal or allowed external domain, a new allowed destination, or switching between listed internal domains and the sign-in domains) is not applied: Thoth holds it for a signed-in org admin and the apply fails with the pending change's id. A change that only tightens applies at once.
 
 ## Example Usage
 
@@ -36,6 +36,49 @@ resource "thoth_recipient_policy" "this" {
 - `id` (String) Terraform resource identifier (tenant ID).
 - `internal_domains_source` (String) `setting` when `internal_domains` is set, `sign_in_domains` when it is empty.
 - `tenant_id` (String) Tenant ID resolved from provider configuration.
+
+## Changes made with an API key
+
+Only a signed-in security admin loosens the outside-recipient guard. When this resource runs with an organisation API
+key (`org_api_key` or `org_api_key_file` in the provider block) and the change loosens anything, Thoth does not apply
+it. It records a pending change, and the apply fails with an error such as:
+
+```text
+Error: Recipient policy change awaits an admin's approval (6751f0c2a1b2c3d4e5f60718)
+
+Thoth did not apply this change: it was made with an API key and loosens mode, so it waits for a signed-in org admin's
+approval (pending change 6751f0c2a1b2c3d4e5f60718). It expires 2026-12-20T12:00:00Z. Nothing changed. ...
+```
+
+What counts as loosening, field by field:
+
+| Field | Loosens | Tightens or no change |
+| --- | --- | --- |
+| `mode` | Toward `off`: `enforce` to `observe` or `off`; `observe` to `off` | Toward `enforce`, or unchanged |
+| `internal_domains` | A domain that no listed domain covers (a listed domain covers its subdomains); a first list where the sign-in domains applied; emptying the list so the sign-in domains apply | Removing domains; adding a subdomain of a listed domain |
+| `allowed_external_domains` | A domain that no listed domain covers | Removing domains; adding a subdomain of a listed domain |
+| `allowed_destinations` | A name not already on the list | Removing names |
+
+Thoth cannot compare a list of internal domains with the workspace's sign-in domains, so switching between them in
+either direction waits for a person. A change that loosens one field and tightens another waits as a whole. A change
+that only tightens, or changes nothing, applies at once.
+
+A signed-in org admin with a fresh second factor (or, on a keyless stack, a fresh sign-in) approves or rejects the
+change: `thothctl settings changes show <id>`, then `thothctl settings changes approve <id>`, or through the
+configuration MCP server (`list_pending_settings_changes`, `preview_settings_change_decision`), which asks the person to
+confirm in the browser or with `thothctl confirm`. Approval applies exactly what the key asked for, only if the setting
+is still what it was when the key asked, and only once. A pending change expires after seven days.
+
+Terraform records nothing for a held change, so the next plan still shows it: that is accurate, because nothing was
+applied. Running `terraform apply` again before the approval returns the same pending change, not a second one. After
+the approval, the next plan shows no difference.
+
+`terraform destroy` restores `observe` with the sign-in domains as internal and no allowed domains or destinations. If
+that loosens (from `enforce`, or from a list of internal domains) and the provider runs with an API key, the restore is
+held too; the destroy finishes with a warning naming the pending change, and Terraform stops managing the setting.
+
+To make a loosening change yourself, run the provider as a signed-in admin (`use_thothctl_session = true` after
+`thothctl auth login`).
 
 ## Import
 
