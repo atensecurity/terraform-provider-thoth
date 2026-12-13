@@ -1028,12 +1028,19 @@ func (c *Client) GetSIEMDecisionStream(ctx context.Context) (map[string]any, err
 }
 
 // UpdateSIEMDecisionStream sets the decision stream. Turning it on needs a
-// SIEM destination (thoth_siem_settings) first.
+// SIEM destination (thoth_siem_settings) first. A change made with an API key
+// that sends the SIEM less is not applied: Thoth holds it for a signed-in org
+// admin, and this returns a *SettingsChangePendingError naming it.
 func (c *Client) UpdateSIEMDecisionStream(ctx context.Context, enabled bool, decisions string, allowSampleRate float64) (map[string]any, error) {
 	out := map[string]any{}
 	payload := map[string]any{"enabled": enabled, "decisions": decisions, "allow_sample_rate": allowSampleRate}
-	err := c.doJSON(ctx, http.MethodPut, c.tenantPath("settings/siem/decision-stream"), nil, payload, &out, false)
-	return out, err
+	if err := c.doJSON(ctx, http.MethodPut, c.tenantPath("settings/siem/decision-stream"), nil, payload, &out, false); err != nil {
+		return out, err
+	}
+	if pending := settingsChangePendingFrom(out); pending != nil {
+		return out, pending
+	}
+	return out, nil
 }
 
 // UpdateDataHandling sets what Thoth keeps of tool arguments and prompts.

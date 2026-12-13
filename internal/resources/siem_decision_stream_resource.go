@@ -52,7 +52,10 @@ func (r *siemDecisionStreamResource) Schema(_ context.Context, _ resource.Schema
 	resp.Schema = schema.Schema{
 		Description: "Sends enforcement decisions to the workspace's SIEM destination as they are recorded. " +
 			"Needs a SIEM destination first (`thoth_siem_settings`; add `depends_on`). Prompts are never sent, " +
-			"and tool arguments only as `thoth_data_handling` keeps them. Destroying this resource turns the stream off.",
+			"and tool arguments only as `thoth_data_handling` keeps them. Destroying this resource turns the stream off. Run with an API key, a " +
+			"change that sends the SIEM less (turning the stream off, `all` to `non_allow`, or a lower " +
+			"`allow_sample_rate`) is not applied: Thoth holds it for a signed-in org admin and the apply fails with the " +
+			"pending change's id. A change that only sends more applies at once.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:      true,
@@ -105,7 +108,7 @@ func (r *siemDecisionStreamResource) Create(ctx context.Context, req resource.Cr
 	}
 	next, err := r.apply(ctx, plan)
 	if err != nil {
-		resp.Diagnostics.AddError("Error setting the SIEM decision stream", err.Error())
+		addHeldSettingsError(&resp.Diagnostics, "SIEM decision stream", "Error setting the SIEM decision stream", err)
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &next)...)
@@ -129,15 +132,20 @@ func (r *siemDecisionStreamResource) Update(ctx context.Context, req resource.Up
 	}
 	next, err := r.apply(ctx, plan)
 	if err != nil {
-		resp.Diagnostics.AddError("Error updating the SIEM decision stream", err.Error())
+		addHeldSettingsError(&resp.Diagnostics, "SIEM decision stream", "Error updating the SIEM decision stream", err)
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &next)...)
 }
 
-// Delete turns the stream off and returns the other choices to their defaults.
+// Delete turns the stream off and returns the other choices to their defaults. Run with an API key, turning a running
+// stream off (or narrowing it) is held for an admin's approval; Terraform stops managing the setting, the stream keeps
+// running until a person approves, and the destroy says so.
 func (r *siemDecisionStreamResource) Delete(ctx context.Context, _ resource.DeleteRequest, resp *resource.DeleteResponse) {
 	if _, err := r.client.UpdateSIEMDecisionStream(ctx, false, siemDecisionStreamDefaultDecisions, 1); err != nil {
+		if warnHeldSettingsRestore(&resp.Diagnostics, "SIEM decision stream", err) {
+			return
+		}
 		resp.Diagnostics.AddError("Error turning off the SIEM decision stream", err.Error())
 	}
 }

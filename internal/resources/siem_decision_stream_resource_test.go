@@ -5,10 +5,12 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"sync"
 	"testing"
 
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/tfsdk"
 	"github.com/hashicorp/terraform-plugin-framework/types"
 
 	"github.com/atensecurity/terraform-provider-thoth/internal/client"
@@ -17,6 +19,8 @@ import (
 type siemStreamAPI struct {
 	mu   sync.Mutex
 	puts []map[string]any
+	// holdAll answers every PUT as Thoth answers an API key's narrowing change: 202, pending_approval.
+	holdAll bool
 }
 
 func (a *siemStreamAPI) handler(t *testing.T) http.Handler {
@@ -28,6 +32,15 @@ func (a *siemStreamAPI) handler(t *testing.T) http.Handler {
 		}
 		a.mu.Lock()
 		defer a.mu.Unlock()
+		if r.Method == http.MethodPut && a.holdAll {
+			w.WriteHeader(http.StatusAccepted)
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"status": "pending_approval", "change_id": heldChangeID, "kind": "siem_decision_stream", "approval_required": true,
+				"expires_at": "2026-12-20T12:00:00Z", "content_hash": "abc",
+				"loosens": []any{map[string]any{"field": "enabled", "from": true, "to": false}},
+			})
+			return
+		}
 		current := map[string]any{"enabled": false, "decisions": "non_allow", "allow_sample_rate": 1.0,
 			"delivery": map[string]any{"destination_configured": true, "failed_last_24h": 0}}
 		if r.Method == http.MethodPut {
@@ -95,5 +108,50 @@ func TestSIEMDecisionStreamFlattenDefaults(t *testing.T) {
 	got := flattenSIEMDecisionStream(map[string]any{}, "tenant-a")
 	if got.Enabled.ValueBool() || got.Decisions.ValueString() != "non_allow" || got.AllowSampleRate.ValueFloat64() != 1 {
 		t.Fatalf("empty responses read as off with defaults, got %+v", got)
+	}
+}
+
+// A change Thoth holds for an admin's approval fails the apply with the change's id and sets no state.
+func TestSIEMDecisionStreamApplyHeldForApprovalFailsWithTheChangeID(t *testing.T) {
+	api := &siemStreamAPI{holdAll: true}
+	r := newSIEMStreamResource(t, api)
+	var schemaResp resource.SchemaResponse
+	r.Schema(context.Background(), resource.SchemaRequest{}, &schemaResp)
+	plan := tfsdk.Plan{Schema: schemaResp.Schema}
+	model := siemDecisionStreamModel{ID: types.StringValue("tenant-a"), TenantID: types.StringValue("tenant-a"), Enabled: types.BoolValue(false),
+		Decisions: types.StringValue("non_allow"), AllowSampleRate: types.Float64Value(1)}
+	if diags := plan.Set(context.Background(), &model); diags.HasError() {
+		t.Fatal(diags)
+	}
+	resp := &resource.CreateResponse{State: tfsdk.State{Schema: schemaResp.Schema}}
+	r.Create(context.Background(), resource.CreateRequest{Plan: plan}, resp)
+	if resp.Diagnostics.ErrorsCount() != 1 {
+		t.Fatalf("a held change must fail the apply, got %v", resp.Diagnostics)
+	}
+	d := resp.Diagnostics.Errors()[0]
+	if !strings.Contains(d.Summary(), "SIEM decision stream change awaits an admin's approval ("+heldChangeID+")") {
+		t.Fatalf("the summary names the wait and the change, got %q", d.Summary())
+	}
+	for _, want := range []string{"did not apply", "loosens enabled", "thothctl settings changes approve " + heldChangeID, "Nothing changed"} {
+		if !strings.Contains(d.Detail(), want) {
+			t.Fatalf("the detail should say %q, got %q", want, d.Detail())
+		}
+	}
+	if !resp.State.Raw.IsNull() {
+		t.Fatalf("a held change sets no state, got %v", resp.State.Raw)
+	}
+}
+
+// A destroy whose turning off is held warns, does not fail, and says Terraform stopped managing the stream.
+func TestSIEMDecisionStreamDestroyHeldForApprovalWarnsAndStopsManaging(t *testing.T) {
+	api := &siemStreamAPI{holdAll: true}
+	r := newSIEMStreamResource(t, api)
+	resp := &resource.DeleteResponse{}
+	r.Delete(context.Background(), resource.DeleteRequest{}, resp)
+	if resp.Diagnostics.HasError() || resp.Diagnostics.WarningsCount() != 1 {
+		t.Fatalf("a held restore warns and does not fail the destroy, got %v", resp.Diagnostics)
+	}
+	if w := resp.Diagnostics.Warnings()[0]; !strings.Contains(w.Summary(), heldChangeID) || !strings.Contains(w.Detail(), "stopped managing") {
+		t.Fatalf("the warning names the change and says Terraform stopped managing it, got %q / %q", w.Summary(), w.Detail())
 	}
 }

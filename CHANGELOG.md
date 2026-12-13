@@ -4,7 +4,7 @@ All notable changes to `terraform-provider-thoth` are documented in this file.
 
 ## Unreleased
 
-Upgrade with the platform release that holds a key's loosening data handling, recipient policy, compliance declaration, fleet or MCP vendor change for an admin.
+Upgrade with the platform release that holds a key's loosening data handling, recipient policy, compliance declaration, fleet, MCP vendor or SIEM decision stream change for an admin.
 
 ### Changed
 
@@ -39,6 +39,11 @@ Upgrade with the platform release that holds a key's loosening data handling, re
   held create. A change that only tightens applies at once. A held `terraform destroy` warns: Terraform stops managing
   the vendor and it stays registered until an admin approves the removal. The resource page has the table of what
   counts as loosening.
+- `thoth_siem_decision_stream`: run with an organisation API key, a change that sends the SIEM less (turning the stream
+  off, `all` to `non_allow`, or a lower `allow_sample_rate`) is no longer applied. Thoth holds it for a signed-in org
+  admin and the apply fails naming the pending change. A change that only sends more applies at once. `terraform
+  destroy` with a key on a running stream warns instead of turning it off: the stream keeps running until an admin
+  approves.
 - `thoth_data_handling`: `require_client_findings` no longer defaults to `false`. Left out of the configuration, the
   workspace's current value is kept (new trial workspaces start with `true`), and `terraform destroy` no
   longer turns it off. Set it explicitly to manage it.
