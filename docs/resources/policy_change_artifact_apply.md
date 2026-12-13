@@ -10,10 +10,11 @@ description: |-
 
 Applies a generated policy change artifact through an approved apply channel.
 
-~> **A signed-in person's decision.** An API key, service or system principal is refused (403): a review or an apply
-needs a signed-in org admin with a second factor, who is never the person who made the request or who owns the key that
-made it. A key may still create the request with `thoth_policy_exception`. Run this resource with a `thothctl` sign-in,
-not an API key.
+~> **A signed-in person's decision.** Applying needs a signed-in org admin with a second factor, who is never the person
+who made the exception request or who owns the key that made it. Run with an API key, the apply is not made: Thoth holds
+it for such an admin and the apply fails with "Policy change apply change awaits an admin's approval (<id>)", writing no
+state. The admin approves it with `thothctl settings changes approve <id>`; the next apply then completes without applying it
+again. A service or system principal is refused (403). A key may still create the request with `thoth_policy_exception`.
 
 ## Example Usage
 

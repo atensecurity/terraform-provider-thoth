@@ -1330,6 +1330,11 @@ func (c *Client) ApplyPolicyChangeArtifact(
 		message, _ := out["message"].(string)
 		return out, &PendingApprovalError{Action: "apply", ChangeID: id, Message: message}
 	}
+	// Made with an API key, the apply itself is held for a signed-in org admin (HTTP 202, status pending_approval):
+	// nothing was forwarded and the exception's temporary override is still in place.
+	if pending := settingsChangePendingFrom(out); pending != nil {
+		return out, pending
+	}
 	return out, nil
 }
 

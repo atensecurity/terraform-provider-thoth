@@ -201,7 +201,9 @@ func (r *policyChangeArtifactApplyResource) Create(ctx context.Context, req reso
 		return
 	}
 	if err != nil {
-		resp.Diagnostics.AddError("Error applying policy change artifact", err.Error())
+		// An API key's apply is held whole for a signed-in org admin: the summary names the pending change, and no
+		// state is written, so the next plan still shows the apply until a person approves it.
+		addHeldSettingsError(&resp.Diagnostics, "Policy change apply", "Error applying policy change artifact", err)
 		return
 	}
 

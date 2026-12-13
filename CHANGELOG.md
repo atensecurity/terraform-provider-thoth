@@ -4,10 +4,14 @@ All notable changes to `terraform-provider-thoth` are documented in this file.
 
 ## Unreleased
 
-Upgrade with the platform release that holds a key's loosening data handling, recipient policy, compliance declaration, fleet, MCP vendor or SIEM decision stream change for an admin.
+Upgrade with the platform release that holds a key's loosening data handling, recipient policy, compliance declaration, fleet, MCP vendor or SIEM decision stream change, or an exception's policy change apply, for an admin.
 
 ### Changed
 
+- `thoth_policy_change_artifact_apply`: run with an organisation API key, an apply was refused (403). It is now held
+  for a signed-in org admin with a fresh second factor, who is not the person who requested the exception: the apply
+  fails with an error that names the pending change, nothing is in force and the exception's temporary override stays.
+  After the admin approves it, the next apply completes without applying it again.
 - `thoth_data_handling`: run with an organisation API key, a change that loosens anything (keeps more of tool
   arguments or prompts, relies on a client's local scan or on more scanner rulesets, or stops requiring a scan) is no
   longer applied. Thoth holds it as a pending change for a signed-in org admin, and the apply fails with an error that
