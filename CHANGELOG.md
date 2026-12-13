@@ -24,7 +24,7 @@ fails.
   without a hold. To let specific tools run without a hold, an org admin approves a policy rule that grants them
   (`thoth_policy` `allowed_tools`). Nothing else changes.
 
-- `thoth_browser_policy`: a policy in `monitor` (the default) no longer blocks anything. GovAPI now compiles it to an
+- `thoth_browser_policy`: a policy in `monitor` (the default) no longer blocks anything. Thoth now compiles it to an
   empty policy, so `compiled_policy_json` is `{}`, and `thothctl browser sync` prints the extensions it would block,
   writes nothing to the browser and removes a policy file it wrote while the policy enforced. Set
   `enforcement_mode = "enforce"` for the policy to be applied. The attribute descriptions say so.
