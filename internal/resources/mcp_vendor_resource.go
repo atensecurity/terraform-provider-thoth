@@ -2,6 +2,7 @@ package resources
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -58,7 +59,12 @@ func (r *mcpVendorResource) Metadata(_ context.Context, req resource.MetadataReq
 
 func (r *mcpVendorResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Manages tenant-scoped MCP vendor registry entries used for allowlist enforcement.",
+		Description: "Manages tenant-scoped MCP vendor registry entries used for allowlist enforcement. Run with an API key, " +
+			"a change that loosens the registry (registering a vendor, approving one, adding host patterns, egress hosts or " +
+			"capabilities, recording or changing a verified manifest signature, changing the runtime identity, egress mode " +
+			"enforce to observe, removing a vendor that is not approved, or withdrawing the last approved vendor) is not " +
+			"applied: Thoth holds it for a signed-in org admin and the apply fails with the pending change's id. A change " +
+			"that only tightens applies at once.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:    true,
@@ -235,6 +241,15 @@ func (r *mcpVendorResource) Delete(ctx context.Context, req resource.DeleteReque
 		return
 	}
 	if err := r.client.DeleteMCPVendor(ctx, vendorID); err != nil && !client.IsNotFound(err) {
+		// Removing a vendor that is not approved, or the last approved one,
+		// loosens: with an API key it waits for an admin, the vendor stays, and
+		// Terraform stops managing it.
+		var pending *client.SettingsChangePendingError
+		if errors.As(err, &pending) {
+			resp.Diagnostics.AddWarning("Removing MCP vendor "+vendorID+" awaits an admin's approval ("+pending.ChangeID+")",
+				"Terraform has stopped managing this MCP vendor; it stays registered until an admin approves the removal. "+pending.Error())
+			return
+		}
 		resp.Diagnostics.AddWarning("Failed to delete MCP vendor", err.Error())
 	}
 }
@@ -365,10 +380,11 @@ func (r *mcpVendorResource) createOrUpdate(
 		if !isCreate {
 			action = "updating"
 		}
-		diags.AddError(
-			fmt.Sprintf("Error %s MCP vendor", action),
-			err.Error(),
-		)
+		// A change made with an API key that loosens the registry (registering,
+		// approving, wider hosts or capabilities, a new signature or runtime
+		// identity) is held for a signed-in org admin: nothing changed, and no
+		// new state is recorded, so the next plan still shows it.
+		addHeldSettingsError(diags, "MCP vendor", fmt.Sprintf("Error %s MCP vendor", action), err)
 		return mcpVendorModel{}, false
 	}
 

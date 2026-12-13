@@ -614,10 +614,18 @@ func (c *Client) GetMCPVendor(ctx context.Context, vendorID string) (map[string]
 	return out, err
 }
 
+// CreateMCPVendor registers an MCP vendor. Made with an API key, a registration
+// (and any change that loosens the registry) is not applied: Thoth holds it for
+// a signed-in org admin, and this returns a *SettingsChangePendingError.
 func (c *Client) CreateMCPVendor(ctx context.Context, payload map[string]any) (map[string]any, error) {
 	out := map[string]any{}
-	err := c.doJSON(ctx, http.MethodPost, c.tenantPath("mcp/vendors"), nil, payload, &out, false)
-	return out, err
+	if err := c.doJSON(ctx, http.MethodPost, c.tenantPath("mcp/vendors"), nil, payload, &out, false); err != nil {
+		return out, err
+	}
+	if pending := settingsChangePendingFrom(out); pending != nil {
+		return out, pending
+	}
+	return out, nil
 }
 
 func (c *Client) UpdateMCPVendor(ctx context.Context, vendorID string, payload map[string]any) (map[string]any, error) {
@@ -627,8 +635,13 @@ func (c *Client) UpdateMCPVendor(ctx context.Context, vendorID string, payload m
 	}
 	out := map[string]any{}
 	path := c.tenantPath(fmt.Sprintf("mcp/vendors/%s", url.PathEscape(normalized)))
-	err := c.doJSON(ctx, http.MethodPut, path, nil, payload, &out, false)
-	return out, err
+	if err := c.doJSON(ctx, http.MethodPut, path, nil, payload, &out, false); err != nil {
+		return out, err
+	}
+	if pending := settingsChangePendingFrom(out); pending != nil {
+		return out, pending
+	}
+	return out, nil
 }
 
 func (c *Client) DeleteMCPVendor(ctx context.Context, vendorID string) error {
@@ -637,7 +650,16 @@ func (c *Client) DeleteMCPVendor(ctx context.Context, vendorID string) error {
 		return errors.New("vendor_id must be non-empty")
 	}
 	path := c.tenantPath(fmt.Sprintf("mcp/vendors/%s", url.PathEscape(normalized)))
-	return c.doJSON(ctx, http.MethodDelete, path, nil, nil, nil, false)
+	out := map[string]any{}
+	if err := c.doJSON(ctx, http.MethodDelete, path, nil, nil, &out, false); err != nil {
+		return err
+	}
+	// Removing a vendor that is not approved, or the last approved one, loosens:
+	// made with an API key, Thoth holds it for a signed-in org admin.
+	if pending := settingsChangePendingFrom(out); pending != nil {
+		return pending
+	}
+	return nil
 }
 
 func (c *Client) GetMCPInventoryReport(ctx context.Context, windowHours int64) (map[string]any, error) {

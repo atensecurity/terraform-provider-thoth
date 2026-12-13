@@ -3,12 +3,12 @@
 page_title: "thoth_mcp_vendor Resource - thoth"
 subcategory: ""
 description: |-
-  Manages tenant-scoped MCP vendor registry entries used for allowlist enforcement.
+  Manages tenant-scoped MCP vendor registry entries used for allowlist enforcement. Run with an API key, a change that loosens the registry (registering a vendor, approving one, adding host patterns, egress hosts or capabilities, recording or changing a verified manifest signature, changing the runtime identity, egress mode enforce to observe, removing a vendor that is not approved, or withdrawing the last approved vendor) is not applied: Thoth holds it for a signed-in org admin and the apply fails with the pending change's id. A change that only tightens applies at once.
 ---
 
 # thoth_mcp_vendor (Resource)
 
-Manages tenant-scoped MCP vendor registry entries used for allowlist enforcement.
+Manages tenant-scoped MCP vendor registry entries used for allowlist enforcement. Run with an API key, a change that loosens the registry (registering a vendor, approving one, adding host patterns, egress hosts or capabilities, recording or changing a verified manifest signature, changing the runtime identity, egress mode enforce to observe, removing a vendor that is not approved, or withdrawing the last approved vendor) is not applied: Thoth holds it for a signed-in org admin and the apply fails with the pending change's id. A change that only tightens applies at once.
 
 
 
@@ -42,3 +42,48 @@ Manages tenant-scoped MCP vendor registry entries used for allowlist enforcement
 - `id` (String) Resource ID (vendor_id).
 - `tenant_id` (String) Tenant ID from provider configuration.
 - `updated_at` (String) Last update timestamp.
+
+## Changes made with an API key
+
+Only a signed-in security admin loosens which MCP vendors, hosts and capabilities Thoth allows. When this resource runs
+with an organisation API key (`org_api_key` or `org_api_key_file` in the provider block) and the change loosens the
+registry, Thoth does not apply it. It records a pending change, and the apply fails with an error such as:
+
+```text
+Error: MCP vendor change awaits an admin's approval (6751f0c2a1b2c3d4e5f60718)
+
+Thoth did not apply this change: it was made with an API key and loosens approved, so it waits for a signed-in
+org admin's approval (pending change 6751f0c2a1b2c3d4e5f60718). It expires 2026-12-19T12:00:00Z. Nothing changed. ...
+```
+
+What counts as loosening:
+
+| Change | Loosens | Tightens or no change |
+| --- | --- | --- |
+| Create the resource | Always: registering any vendor waits for an admin | |
+| `approved` | `false` to `true` | `true` to `false`, unless it withdraws the last approved vendor (see below) |
+| `host_patterns`, `egress_allowed_host_patterns` | A pattern not already covered | Removing patterns, or the same list |
+| `capabilities` | A capability not already granted, or `*` | Removing capabilities, or the same list |
+| `manifest_signature_status`, `manifest_signature_signer`, `manifest_signature_bundle_ref` | Recording `verified`, or changing the signer or bundle of a verified signature | `verified` to `pending` or `failed` |
+| `runtime_identity` | Any change: the capabilities move to another identity | Unchanged |
+| `egress_policy_mode` | `enforce` to `observe` | `observe` to `enforce`, or unchanged |
+| Destroy the resource | Removing a vendor that is not approved (a recorded denial), or the last approved vendor | Removing an approved vendor while another approved one remains |
+| `display_name`, `notes`, `source`, `last_seen_at` | Never | Always applied |
+
+Withdrawing or removing the last approved vendor loosens, because Thoth then stops checking MCP capabilities and egress
+hosts for every agent. A change that loosens one field and tightens another waits as a whole. A change that only
+tightens, or changes nothing, applies at once.
+
+A signed-in org admin with a fresh second factor (or, on a keyless stack, a fresh sign-in) approves or rejects the
+change: `thothctl settings changes show <id>`, then `thothctl settings changes approve <id>`, or through the
+configuration MCP server (`list_pending_settings_changes`, `preview_settings_change_decision`), which asks the person to
+confirm in the browser or with `thothctl confirm`. Approval applies exactly what the key asked for, only if the vendor
+is still what it was when the key asked, and only once. A pending change expires after seven days.
+
+Terraform records nothing for a held change, so the next plan still shows it: nothing was applied. Running
+`terraform apply` again before the approval returns the same pending change. After the approval, the next plan shows no
+difference. A held `terraform destroy` finishes with a warning naming the pending change: Terraform stops managing the
+vendor, and it stays registered until an admin approves the removal.
+
+To make a loosening change yourself, run the provider as a signed-in admin (`use_thothctl_session = true` after
+`thothctl auth login`).

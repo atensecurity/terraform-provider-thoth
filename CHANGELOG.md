@@ -4,7 +4,7 @@ All notable changes to `terraform-provider-thoth` are documented in this file.
 
 ## Unreleased
 
-Upgrade with the platform release that holds a key's loosening data handling, recipient policy, compliance declaration or fleet change for an admin.
+Upgrade with the platform release that holds a key's loosening data handling, recipient policy, compliance declaration, fleet or MCP vendor change for an admin.
 
 ### Changed
 
@@ -31,6 +31,14 @@ Upgrade with the platform release that holds a key's loosening data handling, re
   destroying a fleet that has endpoints or a rollout) is no longer applied. Thoth holds it for a signed-in org admin,
   and the apply or destroy fails with an error that names the pending change. A held destroy keeps the fleet in state.
   A change that only tightens, or only renames, applies at once. The resource page has the table.
+- `thoth_mcp_vendor`: run with an organisation API key, a change that loosens the MCP vendor registry (registering a
+  vendor, approving one, adding host patterns, egress hosts or capabilities, recording or changing a verified manifest
+  signature, changing the runtime identity, egress mode `enforce` to `observe`, removing a vendor that is not approved,
+  or withdrawing the last approved vendor) is no longer applied. Thoth holds it for a signed-in org admin, and the
+  apply fails with an error that names the pending change, as `thoth_data_handling` does; no state is recorded for a
+  held create. A change that only tightens applies at once. A held `terraform destroy` warns: Terraform stops managing
+  the vendor and it stays registered until an admin approves the removal. The resource page has the table of what
+  counts as loosening.
 - `thoth_data_handling`: `require_client_findings` no longer defaults to `false`. Left out of the configuration, the
   workspace's current value is kept (new trial workspaces start with `true`), and `terraform destroy` no
   longer turns it off. Set it explicitly to manage it.
