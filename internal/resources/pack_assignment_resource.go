@@ -164,9 +164,9 @@ func (r *packAssignmentResource) Delete(ctx context.Context, req resource.Delete
 	}
 	_, err := r.client.RevokePackFromAgent(ctx, state.AgentID.ValueString(), state.PackID.ValueString())
 	if err != nil && !client.IsNotFound(err) {
-		// A key's revoke of a profile held for an admin fails the destroy and keeps the assignment in state: the
-		// agent still has the profile.
-		addHeldSettingsError(&resp.Diagnostics, "Profile", "Error revoking pack assignment", err)
+		// A key's revoke held for an admin (a profile, or a compliance pack whose rules it would remove) fails the
+		// destroy and keeps the assignment in state: the agent still has it.
+		addHeldSettingsError(&resp.Diagnostics, packChangeLabel(state.PackID.ValueString()), "Error revoking pack assignment", err)
 	}
 }
 
@@ -248,8 +248,9 @@ func (r *packAssignmentResource) apply(ctx context.Context, plan packAssignmentM
 
 	row, err := r.client.ApplyPackToAgent(ctx, agentID, payload)
 	if err != nil {
-		// A key's profile change held for an admin sets no state, so the next plan still shows it.
-		addHeldSettingsError(diags, "Profile", "Error applying compliance pack", err)
+		// A key's change held for an admin (any profile change, or a compliance pack or override change that loosens
+		// the agent's policy) sets no state, so the next plan still shows it.
+		addHeldSettingsError(diags, packChangeLabel(packID), "Error applying compliance pack", err)
 		return packAssignmentModel{}, false
 	}
 	next := flattenPackAssignment(row, plan, r.tenantID)
@@ -328,4 +329,14 @@ func setBehavioralControlFloat(
 	}
 	target[key] = numeric
 	return true
+}
+
+// packChangeLabel names what a held pack assignment change is, for its error: an agent's governance profile, or a
+// compliance pack and its overrides.
+func packChangeLabel(packID string) string {
+	switch strings.TrimSpace(packID) {
+	case "safe-default", "coding-agent", "finance-operations", "customer-support":
+		return "Profile"
+	}
+	return "Compliance pack"
 }

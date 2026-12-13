@@ -1472,9 +1472,10 @@ func (c *Client) ListApprovals(ctx context.Context, status string) ([]map[string
 	return extractDataArray(out)
 }
 
-// ApplyPackToAgent applies a compliance pack or governance profile to an agent. A change of an agent's governance
-// profile, version or parameters made with an API key is not applied: Thoth holds it for a signed-in org admin, and
-// this returns a *SettingsChangePendingError naming it. A request that changes nothing returns the assignment.
+// ApplyPackToAgent applies a compliance pack or governance profile to an agent. Made with an API key, a change of an
+// agent's governance profile, version or parameters, or a compliance pack or override change that loosens the agent's
+// policy, is not applied: Thoth holds it for a signed-in org admin, and this returns a *SettingsChangePendingError
+// naming it. A request that changes nothing returns the assignment; one that only tightens applies.
 func (c *Client) ApplyPackToAgent(ctx context.Context, agentID string, payload map[string]any) (map[string]any, error) {
 	out := map[string]any{}
 	path := c.tenantPath(fmt.Sprintf("agents/%s/apply-pack", strings.TrimSpace(agentID)))
@@ -1511,9 +1512,9 @@ func (c *Client) ListAgentPacks(ctx context.Context, agentID string) ([]map[stri
 	return items, nil
 }
 
-// RevokePackFromAgent removes a pack from an agent. Revoking a governance profile (which returns the agent to
-// safe-default) with an API key is not applied: Thoth holds it for a signed-in org admin, and this returns a
-// *SettingsChangePendingError naming it.
+// RevokePackFromAgent removes a pack from an agent. With an API key, revoking a governance profile (which returns the
+// agent to safe-default), or a compliance pack whose rules the agent's policy still carries, is not applied: Thoth
+// holds it for a signed-in org admin, and this returns a *SettingsChangePendingError naming it.
 func (c *Client) RevokePackFromAgent(ctx context.Context, agentID, packID string) (map[string]any, error) {
 	out := map[string]any{}
 	path := c.tenantPath(fmt.Sprintf("agents/%s/packs/%s", strings.TrimSpace(agentID), strings.TrimSpace(packID)))

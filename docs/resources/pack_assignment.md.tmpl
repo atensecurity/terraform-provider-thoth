@@ -45,5 +45,34 @@ admin's approval (pending change 6751f0c2a1b2c3d4e5f60719). It expires 2026-12-2
 No state is written, so the next plan still shows the change. A signed-in org admin approves it with
 `thothctl settings changes approve <id>`; the next apply then finds the profile as configured. Running apply with an
 unchanged profile changes nothing and succeeds. Destroying an assignment of a profile other than `safe-default` with a
-key (which returns the agent to `safe-default`) is held the same way, and the assignment stays in state. Compliance packs
-that are not governance profiles are not affected.
+key (which returns the agent to `safe-default`) is held the same way, and the assignment stays in state.
+
+### Compliance packs and `overrides_json`
+
+Applying a compliance pack (any `pack_id` that is not a governance profile) builds the agent's whole policy from the
+pack and its overrides, and writes it over the policy the agent has. With an organisation API key, Thoth compares the
+agent's stored policy with the policy the apply would store, field by field. If anything loosens, nothing is applied:
+the apply fails with an error such as `Compliance pack change awaits an admin's approval (<id>)`, no state is written,
+and a signed-in org admin approves it as above. A change that only tightens applies at once; an apply that changes
+nothing writes nothing and succeeds.
+
+| Policy field | Loosens | Tightens or no change |
+| --- | --- | --- |
+| `thresholds` (`step_up_score`, `block_score`, `cost_limit_usd`) | A higher value | A lower or equal value |
+| `thresholds` (`max_tokens_per_call`, `max_cost_per_call_usd`; 0 is off) | Turning one off, or raising it | Turning one on, or lowering it |
+| `behavioral_controls` (`mismatch_boost`, `delegation_boost`) | A lower value, or setting or clearing one (unset means the default, which Thoth does not rank) | A higher value |
+| `behavioral_controls` (`trust_floor`) | A higher value, or setting or clearing one | A lower value |
+| `behavioral_controls` (`critical_threshold`) | A higher value, or clearing one | Setting one, or a lower value |
+| `enforcement_mode` | Anything that is not stricter in the order `observe` < `progressive` or `step_up` < `block` (`progressive` and `step_up` are not ranked against each other) | `observe` to any other mode; `progressive` or `step_up` to `block` |
+| `policy_override` | A tool no longer always blocked; a tool no longer always held (unless now blocked); a tool newly always allowed | Adding forced blocks or holds; removing forced allows |
+| `blocked_tools`, `regulatory_regimes` | Removing an entry | Adding entries |
+| `allowed_tools` | Adding a tool; emptying the list; a first list where there was none | Removing tools from a list that stays non-empty |
+| `session_scopes` | A scope added or removed, or a tool added to a scope | Removing tools from a scope |
+| Custom rules (the tenant's pack rules) | Removing or changing a rule; a new enabled rule whose action is not `step_up`, `block` or `deny` | A new rule that holds or blocks, or is off |
+| Any other policy field (for example `approval_rule`, `pack_id`, the compliance binding) | Any change | No change |
+| An agent with no stored policy | Always: there is nothing to compare the pack's policy with | |
+
+Removing an override from `overrides_json` counts as loosening when the value it set was stricter than the one the
+pack's policy would now give: Thoth compares what the agent would have, not the overrides themselves. Destroying a
+compliance pack assignment with a key is held when the agent's policy still carries that pack's rules (revoking removes
+them), and the assignment stays in state; one whose rules are already gone is revoked at once.

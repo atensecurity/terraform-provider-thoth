@@ -4,10 +4,18 @@ All notable changes to `terraform-provider-thoth` are documented in this file.
 
 ## Unreleased
 
-Upgrade with the platform release that holds a key's loosening data handling, recipient policy, compliance declaration, fleet, MCP vendor, SIEM decision stream, model artifact, SIEM destination or alert webhook change, or an exception's policy change apply, for an admin.
+Upgrade with the platform release that holds a key's loosening data handling, recipient policy, compliance declaration, fleet, MCP vendor, SIEM decision stream, model artifact, SIEM destination, alert webhook or compliance pack change, or an exception's policy change apply, for an admin.
 
 ### Changed
 
+- `thoth_pack_assignment`: run with an organisation API key, a compliance pack change that loosens the agent's
+  policy (a higher threshold, a softer enforcement mode, fewer forced blocks or holds, a removed or softened pack rule,
+  removing an override that was stricter, or a change to a policy field Thoth does not rank) is no longer applied. Thoth
+  holds it for a signed-in org admin, and the apply fails with an error that names the pending change; nothing changes
+  until an admin approves it. A change that only tightens applies at once, and one that changes nothing writes nothing.
+  Destroying a compliance pack assignment whose rules the agent's policy still carries is held the same way. The
+  resource page has the table of what counts as loosening. `thoth_pack_assignment_bulk` with a key is refused when the
+  pack would loosen any target agent's policy, or when it names more than one pack.
 - `thoth_policy_change_artifact_apply`: run with an organisation API key, an apply was refused (403). It is now held
   for a signed-in org admin with a fresh second factor, who is not the person who requested the exception: the apply
   fails with an error that names the pending change, nothing is in force and the exception's temporary override stays.
