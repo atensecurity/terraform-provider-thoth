@@ -26,3 +26,24 @@ resource "thoth_pack_assignment" "cis_agent" {
   })
 }
 ```
+
+## Changes made with an API key
+
+Only a signed-in security admin changes an agent's governance profile (`safe-default`, `coding-agent`,
+`finance-operations`, `customer-support`). When this resource runs with an organisation API key (`org_api_key` or
+`org_api_key_file` in the provider block) and changes the agent's profile, its `profile_version`, its
+`profile_parameters_json` or its `approval_policy_id`, Thoth does not apply it. It records a pending change for that
+agent, and the apply fails with an error such as:
+
+```text
+Error: Profile change awaits an admin's approval (6751f0c2a1b2c3d4e5f60719)
+
+Thoth did not apply this change: it was made with an API key and loosens profile_id, so it waits for a signed-in org
+admin's approval (pending change 6751f0c2a1b2c3d4e5f60719). It expires 2026-12-20T12:00:00Z. Nothing changed. ...
+```
+
+No state is written, so the next plan still shows the change. A signed-in org admin approves it with
+`thothctl settings changes approve <id>`; the next apply then finds the profile as configured. Running apply with an
+unchanged profile changes nothing and succeeds. Destroying an assignment of a profile other than `safe-default` with a
+key (which returns the agent to `safe-default`) is held the same way, and the assignment stays in state. Compliance packs
+that are not governance profiles are not affected.

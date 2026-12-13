@@ -1437,11 +1437,19 @@ func (c *Client) ListApprovals(ctx context.Context, status string) ([]map[string
 	return extractDataArray(out)
 }
 
+// ApplyPackToAgent applies a compliance pack or governance profile to an agent. A change of an agent's governance
+// profile, version or parameters made with an API key is not applied: Thoth holds it for a signed-in org admin, and
+// this returns a *SettingsChangePendingError naming it. A request that changes nothing returns the assignment.
 func (c *Client) ApplyPackToAgent(ctx context.Context, agentID string, payload map[string]any) (map[string]any, error) {
 	out := map[string]any{}
 	path := c.tenantPath(fmt.Sprintf("agents/%s/apply-pack", strings.TrimSpace(agentID)))
-	err := c.doJSON(ctx, http.MethodPost, path, nil, payload, &out, false)
-	return out, err
+	if err := c.doJSON(ctx, http.MethodPost, path, nil, payload, &out, false); err != nil {
+		return out, err
+	}
+	if pending := settingsChangePendingFrom(out); pending != nil {
+		return out, pending
+	}
+	return out, nil
 }
 
 func (c *Client) ApplyPacksBulk(ctx context.Context, payload map[string]any) (map[string]any, error) {
@@ -1468,11 +1476,19 @@ func (c *Client) ListAgentPacks(ctx context.Context, agentID string) ([]map[stri
 	return items, nil
 }
 
+// RevokePackFromAgent removes a pack from an agent. Revoking a governance profile (which returns the agent to
+// safe-default) with an API key is not applied: Thoth holds it for a signed-in org admin, and this returns a
+// *SettingsChangePendingError naming it.
 func (c *Client) RevokePackFromAgent(ctx context.Context, agentID, packID string) (map[string]any, error) {
 	out := map[string]any{}
 	path := c.tenantPath(fmt.Sprintf("agents/%s/packs/%s", strings.TrimSpace(agentID), strings.TrimSpace(packID)))
-	err := c.doJSON(ctx, http.MethodDelete, path, nil, nil, &out, false)
-	return out, err
+	if err := c.doJSON(ctx, http.MethodDelete, path, nil, nil, &out, false); err != nil {
+		return out, err
+	}
+	if pending := settingsChangePendingFrom(out); pending != nil {
+		return out, pending
+	}
+	return out, nil
 }
 
 func (c *Client) ListFleets(ctx context.Context) ([]map[string]any, error) {

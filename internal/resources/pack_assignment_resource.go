@@ -164,7 +164,9 @@ func (r *packAssignmentResource) Delete(ctx context.Context, req resource.Delete
 	}
 	_, err := r.client.RevokePackFromAgent(ctx, state.AgentID.ValueString(), state.PackID.ValueString())
 	if err != nil && !client.IsNotFound(err) {
-		resp.Diagnostics.AddError("Error revoking pack assignment", err.Error())
+		// A key's revoke of a profile held for an admin fails the destroy and keeps the assignment in state: the
+		// agent still has the profile.
+		addHeldSettingsError(&resp.Diagnostics, "Profile", "Error revoking pack assignment", err)
 	}
 }
 
@@ -246,7 +248,8 @@ func (r *packAssignmentResource) apply(ctx context.Context, plan packAssignmentM
 
 	row, err := r.client.ApplyPackToAgent(ctx, agentID, payload)
 	if err != nil {
-		diags.AddError("Error applying compliance pack", err.Error())
+		// A key's profile change held for an admin sets no state, so the next plan still shows it.
+		addHeldSettingsError(diags, "Profile", "Error applying compliance pack", err)
 		return packAssignmentModel{}, false
 	}
 	next := flattenPackAssignment(row, plan, r.tenantID)
