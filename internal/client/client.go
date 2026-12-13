@@ -1006,22 +1006,79 @@ func (c *Client) UpdateSIEMDecisionStream(ctx context.Context, enabled bool, dec
 	return out, err
 }
 
-func (c *Client) UpdateDataHandling(ctx context.Context, toolArguments, prompts string, acceptLocalScan bool, acceptedScannerRulesetHashes []string, requireClientFindings, locked bool) (map[string]any, error) {
+// UpdateDataHandling sets what Thoth keeps of tool arguments and prompts.
+// requireClientFindings nil leaves the stored value as it is. A change made with
+// an API key that loosens anything is not applied: Thoth holds it for a
+// signed-in org admin, and this returns a *SettingsChangePendingError naming it.
+func (c *Client) UpdateDataHandling(ctx context.Context, toolArguments, prompts string, acceptLocalScan bool, acceptedScannerRulesetHashes []string, requireClientFindings *bool, locked bool) (map[string]any, error) {
 	out := map[string]any{}
 	payload := map[string]any{
 		"tool_arguments":                  toolArguments,
 		"prompts":                         prompts,
 		"accept_local_scan":               acceptLocalScan,
 		"accepted_scanner_ruleset_hashes": acceptedScannerRulesetHashes,
-		"require_client_findings":         requireClientFindings,
+	}
+	if requireClientFindings != nil {
+		payload["require_client_findings"] = *requireClientFindings
 	}
 	// Only ever send locked = true: the lock is one way, and a request that
 	// says false is refused on a workspace that is already locked.
 	if locked {
 		payload["locked"] = true
 	}
-	err := c.doJSON(ctx, http.MethodPut, c.tenantPath("settings/data-handling"), nil, payload, &out, false)
-	return out, err
+	if err := c.doJSON(ctx, http.MethodPut, c.tenantPath("settings/data-handling"), nil, payload, &out, false); err != nil {
+		return out, err
+	}
+	if pending := settingsChangePendingFrom(out); pending != nil {
+		return out, pending
+	}
+	return out, nil
+}
+
+// SettingsChangePendingError is a settings change Thoth recorded but did not apply:
+// it was made with an API key and loosens a control, so it waits for a
+// signed-in org admin (HTTP 202, status pending_approval). Nothing changed.
+type SettingsChangePendingError struct {
+	ChangeID  string
+	ExpiresAt string
+	// Loosens names each field the change loosens.
+	Loosens []string
+}
+
+func (e *SettingsChangePendingError) Error() string {
+	loosens := "a control"
+	if len(e.Loosens) > 0 {
+		loosens = strings.Join(e.Loosens, ", ")
+	}
+	expires := ""
+	if e.ExpiresAt != "" {
+		expires = " It expires " + e.ExpiresAt + "."
+	}
+	return fmt.Sprintf("Thoth did not apply this change: it was made with an API key and loosens %s, so it waits for a signed-in org admin's approval (pending change %s).%s "+
+		"Nothing changed. An admin approves it with `thothctl settings changes approve %s` (signed in, with a fresh second factor) or through the configuration MCP server "+
+		"(preview_settings_change_decision); then run apply again, which finds the setting already as configured. Running apply again before then returns the same pending change.",
+		loosens, e.ChangeID, expires, e.ChangeID)
+}
+
+// pendingApprovalFrom reads a held change from a 2xx answer, or nil.
+func settingsChangePendingFrom(out map[string]any) *SettingsChangePendingError {
+	status, _ := out["status"].(string)
+	id, _ := out["change_id"].(string)
+	if status != "pending_approval" || id == "" {
+		return nil
+	}
+	pending := &SettingsChangePendingError{ChangeID: id}
+	pending.ExpiresAt, _ = out["expires_at"].(string)
+	if loosens, ok := out["loosens"].([]any); ok {
+		for _, item := range loosens {
+			if entry, ok := item.(map[string]any); ok {
+				if field, ok := entry["field"].(string); ok && field != "" {
+					pending.Loosens = append(pending.Loosens, field)
+				}
+			}
+		}
+	}
+	return pending
 }
 
 // GetRecipientPolicy reads the outside-recipient guard's setting.

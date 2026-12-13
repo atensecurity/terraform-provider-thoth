@@ -4,6 +4,21 @@ All notable changes to `terraform-provider-thoth` are documented in this file.
 
 ## Unreleased
 
+Upgrade with the platform release that holds a key's loosening data handling change for an admin.
+
+### Changed
+
+- `thoth_data_handling`: run with an organisation API key, a change that loosens anything (keeps more of tool
+  arguments or prompts, relies on a client's local scan or on more scanner rulesets, or stops requiring a scan) is no
+  longer applied. Thoth holds it as a pending change for a signed-in org admin, and the apply fails with an error that
+  names the pending change and how to approve it. Nothing changes until an admin approves it; running apply again
+  returns the same pending change, and after the approval the next plan shows no difference. A change that only
+  tightens applies at once, as before. `terraform destroy` warns instead of failing when its restore is held. The
+  resource page has the table of what counts as loosening.
+- `thoth_data_handling`: `require_client_findings` no longer defaults to `false`. Left out of the configuration, the
+  workspace's current value is kept (new trial workspaces start with `true`), and `terraform destroy` no
+  longer turns it off. Set it explicitly to manage it.
+
 ## 0.1.28 - 2026-12-12
 
 Upgrade with platform v0.6.54. The provider changes how it destroys one resource and adds one setting; the other notes

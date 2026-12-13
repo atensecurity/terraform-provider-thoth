@@ -3,12 +3,12 @@
 page_title: "thoth_data_handling Resource - thoth"
 subcategory: ""
 description: |-
-  What Thoth keeps of your agents' tool arguments, prompts and tool output. Applied when data reaches Thoth, before it is queued or stored. Destroying this resource returns the workspace to the private defaults: hashed arguments and no prompts.
+  What Thoth keeps of your agents' tool arguments, prompts and tool output. Applied when data reaches Thoth, before it is queued or stored. Destroying this resource returns the workspace to the private defaults: hashed arguments and no prompts. Run with an API key, a change that loosens anything (keeps more of arguments or prompts, relies on a client's local scan or on more scanner rulesets, or stops requiring a scan) is not applied: Thoth holds it for a signed-in org admin and the apply fails with the pending change's id. A change that only tightens applies at once.
 ---
 
 # thoth_data_handling (Resource)
 
-What Thoth keeps of your agents' tool arguments, prompts and tool output. Applied when data reaches Thoth, before it is queued or stored. Destroying this resource returns the workspace to the private defaults: hashed arguments and no prompts.
+What Thoth keeps of your agents' tool arguments, prompts and tool output. Applied when data reaches Thoth, before it is queued or stored. Destroying this resource returns the workspace to the private defaults: hashed arguments and no prompts. Run with an API key, a change that loosens anything (keeps more of arguments or prompts, relies on a client's local scan or on more scanner rulesets, or stops requiring a scan) is not applied: Thoth holds it for a signed-in org admin and the apply fails with the pending change's id. A change that only tightens applies at once.
 
 ## Example Usage
 
@@ -28,13 +28,59 @@ resource "thoth_data_handling" "this" {
 - `accepted_scanner_ruleset_hashes` (List of String) Scanner rulesets whose reports Thoth may rely on, as lower-case sha256 hex hashes (at most 20). Has no effect unless `accept_local_scan` is true. Default: none.
 - `locked` (Boolean) Lock this workspace's data handling for protected health information. Locked, `tool_arguments` can never be `store` and `prompts` can never be `store`, and the lock cannot be lifted through Terraform, the API or the assistant: contact Aten support. Once the workspace is locked, keep `locked = true` in your configuration; `terraform destroy` stops managing the setting and leaves it locked. A lock limits what Thoth keeps; it does not detect or remove personal data in what a client sends. Default `false`.
 - `prompts` (String) Prompts, model output and tool results: `store`, `hash` the whole text with a workspace-keyed HMAC, or `drop`. Default `drop`.
-- `require_client_findings` (Boolean) Hold a client that withheld argument values and did not report what its local scan found for a check that applies (reason `findings_missing`). In observe mode the hold is recorded, not applied. Default `false`.
+- `require_client_findings` (Boolean) Hold a client that withheld argument values and did not report what its local scan found for a check that applies (reason `findings_missing`). In observe mode the hold is recorded, not applied. Left out, the workspace's current value is kept: new trial workspaces start with `true`, and an older workspace that never set it has `false`. Turning it off with an API key waits for an admin's approval.
 - `tool_arguments` (String) Tool arguments: `store` as sent, `hash` each value with a workspace-keyed HMAC (argument names kept), `redact` each value to its type, or `drop`. Default `hash`.
 
 ### Read-Only
 
 - `id` (String) Terraform resource identifier (tenant ID).
 - `tenant_id` (String) Tenant ID resolved from provider configuration.
+
+## Changes made with an API key
+
+Only a signed-in security admin loosens what Thoth keeps or how it treats clients' local scans. When this resource runs
+with an organisation API key (`org_api_key` or `org_api_key_file` in the provider block) and the change loosens any field, Thoth does not
+apply it. It records a pending change, and the apply fails with an error such as:
+
+```text
+Error: Data handling change awaits an admin's approval (6751f0c2a1b2c3d4e5f60718)
+
+Thoth did not apply this change: it was made with an API key and loosens tool_arguments, so it waits for a signed-in
+org admin's approval (pending change 6751f0c2a1b2c3d4e5f60718). It expires 2026-12-19T12:00:00Z. Nothing changed. ...
+```
+
+What counts as loosening, field by field:
+
+| Field | Loosens | Tightens or no change |
+| --- | --- | --- |
+| `tool_arguments` | A mode that keeps more: `drop` to `redact`, `hash` or `store`; `redact` to `hash` or `store`; `hash` to `store` | The same mode, or one that keeps less |
+| `prompts` | A mode that keeps more: `drop` to `hash` or `store`; `hash` to `store` | The same mode, or one that keeps less |
+| `accept_local_scan` | `false` to `true` | `true` to `false`, or unchanged |
+| `accepted_scanner_ruleset_hashes` | Any hash not already on the list (even while `accept_local_scan` is `false`) | Removing hashes, or the same list |
+| `require_client_findings` | `true` to `false` | `false` to `true`, or unchanged |
+| `locked` | Never: a lock is lifted only by Aten support | `false` to `true` |
+
+A change that loosens one field and tightens another waits as a whole. A change that only tightens, or changes nothing,
+applies at once.
+
+A signed-in org admin with a fresh second factor (or, on a keyless stack, a fresh sign-in) approves or rejects the
+change: `thothctl settings changes show <id>`, then `thothctl settings changes approve <id>`, or through the
+configuration MCP server (`list_pending_settings_changes`, `preview_settings_change_decision`), which asks the person to
+confirm in the browser or with `thothctl confirm`. Approval applies exactly what the key asked for, only if the setting
+is still what it was when the key asked, and only once. A pending change expires after seven days.
+
+Terraform records nothing for a held change, so the next plan still shows it: that is accurate, because nothing was
+applied. Running `terraform apply` again before the approval returns the same pending change, not a second one. After
+the approval, the next plan shows no difference. A change the admin rejected, or one that expired, is sent again as a new
+pending change by the next apply.
+
+`terraform destroy` restores `hash` and `drop` and accepts no local scan. It leaves `require_client_findings` as it is:
+turning a protection off is not a default. If restoring loosens a field and the provider runs with an API key, the
+restore is held too; the destroy finishes with a warning naming the pending change, and Terraform stops managing the
+setting.
+
+To make a loosening change yourself, run the provider as a signed-in admin (`use_thothctl_session = true` after
+`thothctl auth login`).
 
 ## Import
 

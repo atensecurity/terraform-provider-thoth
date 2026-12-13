@@ -2,6 +2,7 @@ package resources
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"regexp"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/resource"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
+	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/listdefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/stringdefault"
@@ -65,7 +67,10 @@ func (r *dataHandlingResource) Schema(_ context.Context, _ resource.SchemaReques
 	resp.Schema = schema.Schema{
 		Description: "What Thoth keeps of your agents' tool arguments, prompts and tool output. " +
 			"Applied when data reaches Thoth, before it is queued or stored. Destroying this resource " +
-			"returns the workspace to the private defaults: hashed arguments and no prompts.",
+			"returns the workspace to the private defaults: hashed arguments and no prompts. Run with an API key, " +
+			"a change that loosens anything (keeps more of arguments or prompts, relies on a client's local scan or " +
+			"on more scanner rulesets, or stops requiring a scan) is not applied: Thoth holds it for a signed-in org " +
+			"admin and the apply fails with the pending change's id. A change that only tightens applies at once.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:      true,
@@ -115,12 +120,12 @@ func (r *dataHandlingResource) Schema(_ context.Context, _ resource.SchemaReques
 				},
 			},
 			"require_client_findings": schema.BoolAttribute{
-				Optional: true,
-				Computed: true,
-				Default:  booldefault.StaticBool(false),
+				Optional:      true,
+				Computed:      true,
+				PlanModifiers: []planmodifier.Bool{boolplanmodifier.UseStateForUnknown()},
 				Description: "Hold a client that withheld argument values and did not report what its local scan found for " +
 					"a check that applies (reason `findings_missing`). In observe mode the hold is recorded, not applied. " +
-					"Default `false`.",
+					"Left out, the workspace's current value is kept: new trial workspaces start with `true`, and an older workspace that never set it has `false`. Turning it off with an API key waits for an admin's approval.",
 			},
 			"locked": schema.BoolAttribute{
 				Optional: true,
@@ -153,7 +158,7 @@ func (r *dataHandlingResource) Create(ctx context.Context, req resource.CreateRe
 	}
 	next, err := r.applyPlan(ctx, plan, &resp.Diagnostics)
 	if err != nil {
-		resp.Diagnostics.AddError("Error setting data handling", err.Error())
+		addDataHandlingError(&resp.Diagnostics, "Error setting data handling", err)
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &next)...)
@@ -177,15 +182,30 @@ func (r *dataHandlingResource) Update(ctx context.Context, req resource.UpdateRe
 	}
 	next, err := r.applyPlan(ctx, plan, &resp.Diagnostics)
 	if err != nil {
-		resp.Diagnostics.AddError("Error updating data handling", err.Error())
+		addDataHandlingError(&resp.Diagnostics, "Error updating data handling", err)
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &next)...)
 }
 
+// addDataHandlingError reports a failed apply. A change Thoth held for an
+// admin's approval gets its own summary, so a CI log says plainly that nothing
+// changed and which change waits.
+func addDataHandlingError(diags *diag.Diagnostics, summary string, err error) {
+	var pending *client.SettingsChangePendingError
+	if errors.As(err, &pending) {
+		diags.AddError("Data handling change awaits an admin's approval ("+pending.ChangeID+")", pending.Error())
+		return
+	}
+	diags.AddError(summary, err.Error())
+}
+
 // Delete returns the workspace to the private defaults rather than leaving
 // whatever Terraform last set. A locked workspace stays as it is: the lock
 // cannot be lifted here, so Terraform only stops managing it.
+// require_client_findings is left as it is: turning a protection off is not a
+// default. Run with an API key, a restore that loosens is held for an admin's
+// approval; Terraform stops managing the setting and says so.
 func (r *dataHandlingResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
 	var locked types.Bool
 	resp.Diagnostics.Append(req.State.GetAttribute(ctx, path.Root("locked"), &locked)...)
@@ -194,7 +214,13 @@ func (r *dataHandlingResource) Delete(ctx context.Context, req resource.DeleteRe
 			"This workspace's data handling is locked, and a lock cannot be lifted through Terraform. Terraform has stopped managing it; the settings are unchanged. Contact Aten support to lift the lock.")
 		return
 	}
-	if _, err := r.client.UpdateDataHandling(ctx, dataHandlingDefaultToolArguments, dataHandlingDefaultPrompts, false, []string{}, false, false); err != nil {
+	if _, err := r.client.UpdateDataHandling(ctx, dataHandlingDefaultToolArguments, dataHandlingDefaultPrompts, false, []string{}, nil, false); err != nil {
+		var pending *client.SettingsChangePendingError
+		if errors.As(err, &pending) {
+			resp.Diagnostics.AddWarning("Restoring the default data handling awaits an admin's approval ("+pending.ChangeID+")",
+				"Terraform has stopped managing data handling. "+pending.Error())
+			return
+		}
 		resp.Diagnostics.AddError("Error restoring default data handling", err.Error())
 	}
 }
@@ -219,10 +245,16 @@ func (r *dataHandlingResource) applyPlan(ctx context.Context, plan dataHandlingM
 	if diags.HasError() {
 		return dataHandlingModel{}, fmt.Errorf("invalid accepted_scanner_ruleset_hashes")
 	}
-	return r.apply(ctx, plan.ToolArguments.ValueString(), plan.Prompts.ValueString(), plan.AcceptLocalScan.ValueBool(), hashes, plan.RequireClientFindings.ValueBool(), plan.Locked.ValueBool())
+	// Unknown (left out of the configuration, nothing in state yet) keeps the workspace's value.
+	var requireClientFindings *bool
+	if !plan.RequireClientFindings.IsNull() && !plan.RequireClientFindings.IsUnknown() {
+		value := plan.RequireClientFindings.ValueBool()
+		requireClientFindings = &value
+	}
+	return r.apply(ctx, plan.ToolArguments.ValueString(), plan.Prompts.ValueString(), plan.AcceptLocalScan.ValueBool(), hashes, requireClientFindings, plan.Locked.ValueBool())
 }
 
-func (r *dataHandlingResource) apply(ctx context.Context, toolArguments, prompts string, acceptLocalScan bool, rulesetHashes []string, requireClientFindings, locked bool) (dataHandlingModel, error) {
+func (r *dataHandlingResource) apply(ctx context.Context, toolArguments, prompts string, acceptLocalScan bool, rulesetHashes []string, requireClientFindings *bool, locked bool) (dataHandlingModel, error) {
 	out, err := r.client.UpdateDataHandling(ctx, toolArguments, prompts, acceptLocalScan, rulesetHashes, requireClientFindings, locked)
 	if err != nil {
 		return dataHandlingModel{}, err
