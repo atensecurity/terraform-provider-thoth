@@ -4,7 +4,11 @@ All notable changes to `terraform-provider-thoth` are documented in this file.
 
 ## Unreleased
 
-Upgrade with the platform release that holds a key's loosening data handling, recipient policy, compliance declaration, fleet, MCP vendor, SIEM decision stream, model artifact, SIEM destination, alert webhook or compliance pack change, or an exception's policy change apply, for an admin.
+Upgrade with platform v0.6.56, which holds for an admin a key's loosening change to data handling, the
+outside-recipient guard, the compliance declaration, a fleet, an MCP vendor, the SIEM decision stream, an agent's
+governance profile, a compliance pack or its overrides, a model artifact, an agent's registration, device governance
+(MDM and browser providers, browser policies), the SIEM destination or the alert webhook, and a key's apply of an
+exception's policy change.
 
 ### Changed
 
@@ -16,6 +20,16 @@ Upgrade with the platform release that holds a key's loosening data handling, re
   Destroying a compliance pack assignment whose rules the agent's policy still carries is held the same way. The
   resource page has the table of what counts as loosening. `thoth_pack_assignment_bulk` with a key is refused when the
   pack would loosen any target agent's policy, or when it names more than one pack.
+- `thoth_pack_assignment` with a governance profile: run with an organisation API key, a change to an agent's
+  governance profile, its `profile_version`, its `profile_parameters_json` or its `approval_policy_id` is no longer
+  applied. Thoth holds it for that agent for a signed-in org admin, and the apply fails with an error that names the
+  pending change; no state is written, so the next plan still shows it. Destroying the assignment of a profile other
+  than `safe-default` with a key is held the same way and the assignment stays in state. `thoth_pack_assignment_bulk`
+  with a key is refused (403) when `pack_ids` names a governance profile: use `thoth_pack_assignment` per agent.
+- `thoth_agent`: run with an organisation API key, a first registration applies, but a change to an existing agent's
+  `owner_email`, an `approved_scope` that adds a tool, or registering an agent Thoth discovered is held for a signed-in
+  org admin. The apply fails naming the pending change and sets no state; after the approval the next plan shows no
+  difference.
 - `thoth_policy_change_artifact_apply`: run with an organisation API key, an apply was refused (403). It is now held
   for a signed-in org admin with a fresh second factor, who is not the person who requested the exception: the apply
   fails with an error that names the pending change, nothing is in force and the exception's temporary override stays.
