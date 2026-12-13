@@ -35,7 +35,7 @@ func TestFlattenMCPVendor_OptionalComputedDefaultsToKnownNull(t *testing.T) {
 			"host_patterns": []any{"api.openai.com"},
 		},
 		current,
-		"trantor",
+		"tenant-example",
 	)
 
 	if next.Source.IsUnknown() ||
@@ -82,7 +82,7 @@ func TestFlattenMCPVendor_IncludesManifestCapabilityAndEgressFields(t *testing.T
 			},
 		},
 		mcpVendorModel{},
-		"trantor",
+		"tenant-example",
 	)
 
 	if next.ManifestSignatureStatus.ValueString() != "verified" {
@@ -135,7 +135,7 @@ func TestFlattenMCPVendor_PreservesCurrentHostPatternOrderWhenSetMatches(t *test
 			"host_patterns": []any{"*.openai.com", "api.openai.com"},
 		},
 		current,
-		"trantor",
+		"tenant-example",
 	)
 
 	var hostPatterns []string

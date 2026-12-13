@@ -16,13 +16,13 @@ bindings, for example to drive endpoint-scoped and agent-scoped API key tests.
 
 ```terraform
 resource "thoth_fleet" "dev" {
-  name   = "trantor-dev"
+  name   = "tenant-example-dev"
   region = "us-west-2"
 }
 
 resource "thoth_endpoint" "coding_workstation" {
-  endpoint_id      = "trantor-dev-endpoint-01"
-  hostname         = "coding-workstation-01.cawlo.dev"
+  endpoint_id      = "tenant-example-dev-endpoint-01"
+  hostname         = "coding-workstation-01.example.com"
   environment      = "dev"
   status           = "online"
   enforcement_mode = "shadow"

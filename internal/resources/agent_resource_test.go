@@ -109,7 +109,7 @@ func TestAgentApplyAgainstAGetWithoutRegistrationFields(t *testing.T) {
 		}
 	}))
 	t.Cleanup(server.Close)
-	c, err := client.New(client.Config{BaseURL: server.URL, TenantID: "trantor", APIKey: "test-key"})
+	c, err := client.New(client.Config{BaseURL: server.URL, TenantID: "tenant-example", APIKey: "test-key"})
 	if err != nil {
 		t.Fatal(err)
 	}

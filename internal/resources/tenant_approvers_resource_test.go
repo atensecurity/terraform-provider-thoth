@@ -23,7 +23,7 @@ import (
 	"github.com/atensecurity/terraform-provider-thoth/internal/client"
 )
 
-const approversTenant = "trantor"
+const approversTenant = "tenant-example"
 
 // approversAPI replays the behaviour and JSON shapes of govapi's
 // GetThothApprovers and UpdateThothApprovers (backend/go/cmd/govapi/thoth_approvers.go),

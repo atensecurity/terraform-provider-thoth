@@ -21,7 +21,7 @@ func TestFlattenBrowserPolicy_OptionalComputedDefaultsToKnownNull(t *testing.T) 
 			"active":    true,
 		},
 		current,
-		"trantor",
+		"tenant-example",
 	)
 
 	if next.Version.IsUnknown() || next.CreatedBy.IsUnknown() || next.UpdatedBy.IsUnknown() {
@@ -47,7 +47,7 @@ func TestFlattenBrowserPolicy_PreservesConfiguredOverridesWhenAPIOmitsFields(t *
 			"active":    true,
 		},
 		current,
-		"trantor",
+		"tenant-example",
 	)
 
 	if next.Version.ValueInt64() != 7 {
