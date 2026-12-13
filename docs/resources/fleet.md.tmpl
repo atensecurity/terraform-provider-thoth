@@ -16,3 +16,48 @@ resource "thoth_fleet" "engineering" {
   provider_name    = "intune"
 }
 ```
+
+## Changes made with an API key
+
+Only a signed-in security admin loosens a fleet. When this resource runs with an organisation API key (`org_api_key`
+or `org_api_key_file` in the provider block) and the change loosens the fleet, Thoth does not apply it. It records a
+pending change, and the apply fails with an error such as:
+
+```text
+Error: Fleet change awaits an admin's approval (6751f0c2a1b2c3d4e5f60718)
+
+Thoth did not apply this change: it was made with an API key and loosens rollout_pct, so it waits for a signed-in org
+admin's approval (pending change 6751f0c2a1b2c3d4e5f60718). It expires 2026-12-20T12:00:00Z. Nothing changed. ...
+```
+
+What counts as loosening, field by field:
+
+| Field or action | Loosens | Tightens or no change |
+| --- | --- | --- |
+| `status` | Toward off: `active` or `deploying` to `paused` or `error`; a status Thoth does not know | Toward `active` or `deploying`, or unchanged |
+| `rollout_pct` | A lower percentage | A higher one, or unchanged |
+| `rollout_strategy` | `staged` to `canary`; a strategy Thoth does not know | `canary` to `staged`, or unchanged |
+| `provider_name` | A set provider to `none` or empty (turned off), or to another provider | From `none` or empty to a provider, or unchanged |
+| `policy_id` | A set policy removed, or replaced by another | Attaching a policy where none was set, or unchanged |
+| `name`, `region`, `policy_name` | Never: they are labels | |
+| Destroy | A fleet that has endpoints, or a rollout in progress or paused | An empty fleet with no rollout |
+
+A change that loosens one field and tightens another waits as a whole. A change that only tightens, or changes
+nothing, applies at once. Creating a fleet never waits: a new fleet has no endpoints. The same rules apply to
+`thothctl fleets pause` (a running rollout, or a fleet marked active) and `thothctl fleets rollback` (always), which
+Terraform does not run.
+
+A signed-in org admin with a fresh second factor (or, on a keyless stack, a fresh sign-in) approves or rejects the
+change: `thothctl settings changes show <id>`, then `thothctl settings changes approve <id>`, or through the
+configuration MCP server (`list_pending_settings_changes`, `preview_settings_change_decision`), which asks the person to
+confirm in the browser or with `thothctl confirm`. Approval applies exactly what the key asked for, only if the fleet,
+its endpoint count and its rollout are still what they were when the key asked, and only once. A pending change
+expires after seven days.
+
+Terraform records nothing for a held change, so the next plan still shows it: that is accurate, because nothing was
+applied. Running `terraform apply` again before the approval returns the same pending change. After the approval, the
+next plan shows no difference. A held destroy fails with the pending change's id and keeps the fleet in state, because
+the fleet still exists; after the approval, the next destroy finds it gone.
+
+To make a loosening change yourself, run the provider as a signed-in admin (`use_thothctl_session = true` after
+`thothctl auth login`).

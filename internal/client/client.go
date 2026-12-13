@@ -1463,16 +1463,33 @@ func (c *Client) CreateFleet(ctx context.Context, payload map[string]any) (map[s
 	return out, err
 }
 
+// UpdateFleet changes a fleet. A change made with an API key that loosens anything (a status toward paused, a lower
+// rollout_pct, staged to canary, the provider or policy turned off or replaced) is not applied: Thoth holds it for a
+// signed-in org admin, and this returns a *SettingsChangePendingError naming it.
 func (c *Client) UpdateFleet(ctx context.Context, fleetID string, payload map[string]any) (map[string]any, error) {
 	out := map[string]any{}
 	path := c.tenantPath(fmt.Sprintf("fleets/%s", strings.TrimSpace(fleetID)))
-	err := c.doJSON(ctx, http.MethodPut, path, nil, payload, &out, false)
-	return out, err
+	if err := c.doJSON(ctx, http.MethodPut, path, nil, payload, &out, false); err != nil {
+		return out, err
+	}
+	if pending := settingsChangePendingFrom(out); pending != nil {
+		return out, pending
+	}
+	return out, nil
 }
 
+// DeleteFleet deletes a fleet. Made with an API key, deleting a fleet that has endpoints or a rollout is not applied:
+// Thoth holds it for a signed-in org admin, and this returns a *SettingsChangePendingError naming it.
 func (c *Client) DeleteFleet(ctx context.Context, fleetID string) error {
+	out := map[string]any{}
 	path := c.tenantPath(fmt.Sprintf("fleets/%s", strings.TrimSpace(fleetID)))
-	return c.doJSON(ctx, http.MethodDelete, path, nil, nil, nil, false)
+	if err := c.doJSON(ctx, http.MethodDelete, path, nil, nil, &out, false); err != nil {
+		return err
+	}
+	if pending := settingsChangePendingFrom(out); pending != nil {
+		return pending
+	}
+	return nil
 }
 
 func (c *Client) ListGovernancePacks(ctx context.Context) (map[string]any, error) {

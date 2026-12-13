@@ -56,7 +56,11 @@ func (r *fleetResource) Metadata(_ context.Context, req resource.MetadataRequest
 
 func (r *fleetResource) Schema(_ context.Context, _ resource.SchemaRequest, resp *resource.SchemaResponse) {
 	resp.Schema = schema.Schema{
-		Description: "Manages tenant fleets and lifecycle metadata.",
+		Description: "Manages tenant fleets and lifecycle metadata. Run with an API key, a change that loosens the fleet " +
+			"(a status toward paused or error, a lower rollout_pct, staged to canary, the provider turned off or replaced, " +
+			"the policy removed or replaced, or destroying a fleet that has endpoints or a rollout) is not applied: Thoth " +
+			"holds it for a signed-in org admin and the apply fails with the pending change's id. A change that only " +
+			"tightens, or only renames, applies at once.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:    true,
@@ -171,7 +175,7 @@ func (r *fleetResource) Update(ctx context.Context, req resource.UpdateRequest, 
 
 	updates := r.fleetPayload(plan)
 	if _, err := r.client.UpdateFleet(ctx, fleetID, updates); err != nil {
-		resp.Diagnostics.AddError("Error updating fleet", err.Error())
+		addHeldSettingsError(&resp.Diagnostics, "Fleet", "Error updating fleet", err)
 		return
 	}
 
@@ -197,8 +201,10 @@ func (r *fleetResource) Delete(ctx context.Context, req resource.DeleteRequest, 
 		return
 	}
 
+	// A held delete fails the destroy with the pending change's id and keeps the fleet in state: it still exists until
+	// a signed-in admin approves the delete, after which the next destroy finds it gone.
 	if err := r.client.DeleteFleet(ctx, fleetID); err != nil && !client.IsNotFound(err) {
-		resp.Diagnostics.AddError("Error deleting fleet", err.Error())
+		addHeldSettingsError(&resp.Diagnostics, "Fleet deletion", "Error deleting fleet", err)
 	}
 }
 
