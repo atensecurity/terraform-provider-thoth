@@ -156,7 +156,7 @@ func (r *siemSettingsResource) apply(
 
 	updated, err := r.client.UpdateTenantSettings(ctx, payload)
 	if err != nil {
-		diags.AddError("Error updating SIEM settings", err.Error())
+		addHeldSettingsError(diags, "SIEM destination", "Error updating SIEM settings", err)
 		return siemSettingsModel{}, false
 	}
 

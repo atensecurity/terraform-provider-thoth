@@ -154,7 +154,7 @@ func (r *webhookSettingsResource) apply(
 
 	updated, err := r.client.UpdateTenantSettings(ctx, payload)
 	if err != nil {
-		diags.AddError("Error updating webhook settings", err.Error())
+		addHeldSettingsError(diags, "Alert webhook", "Error updating webhook settings", err)
 		return webhookSettingsModel{}, false
 	}
 

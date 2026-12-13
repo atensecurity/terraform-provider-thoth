@@ -30,3 +30,15 @@ Manages tenant SIEM integration settings.
 - `updated_at` (String) Last update timestamp returned by GovAPI.
 
 Secrets are write-only at the API: reads return `[redacted credential]` for stored values. The provider preserves configured secret state on redacted reads. Imports cannot recover secrets; configure sensitive values to manage or rotate them. Terraform state still contains configured secrets and must be stored securely.
+
+## Changes made with an API key
+
+Run with an organisation API key, a change that turns SIEM delivery off, points it at another URL (or at a first URL
+where there was none), changes the provider, or clears the signing secret is not applied. Thoth holds it, with
+everything else in the same request, for a signed-in org admin, and the apply fails with an error that names the pending
+change (`SIEM destination change awaits an admin's approval (<id>)`) and sets no state. An admin approves it with
+`thothctl settings changes approve <id>` or through the configuration MCP server; the next plan then shows no
+difference. Turning delivery on where it already points, or rotating the secret on its own, applies at once.
+
+A held change never stores a secret, so an apply that sets a new `siem_webhook_secret` together with one of the changes
+above is refused: apply the secret change on its own first, then the rest.

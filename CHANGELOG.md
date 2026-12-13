@@ -4,7 +4,7 @@ All notable changes to `terraform-provider-thoth` are documented in this file.
 
 ## Unreleased
 
-Upgrade with the platform release that holds a key's loosening data handling, recipient policy, compliance declaration, fleet, MCP vendor, SIEM decision stream or model artifact change, or an exception's policy change apply, for an admin.
+Upgrade with the platform release that holds a key's loosening data handling, recipient policy, compliance declaration, fleet, MCP vendor, SIEM decision stream, model artifact, SIEM destination or alert webhook change, or an exception's policy change apply, for an admin.
 
 ### Changed
 
@@ -61,6 +61,12 @@ Upgrade with the platform release that holds a key's loosening data handling, re
   attestation or with no digest) is no longer applied. Thoth holds it for a signed-in org admin, and the apply fails
   with an error that names the pending change. A held registration sets no state. `waiver_reason` with a key now fails
   with `key_loosening_needs_person`: a waiver is a person's decision. The resource page has the table.
+- `thoth_siem_settings` and `thoth_webhook_settings`: run with an organisation API key, a change that turns delivery
+  off, points it at another URL (or a first URL), changes the SIEM provider, or clears the signing secret is no longer
+  applied. Thoth holds it for a signed-in org admin, and the apply fails with an error that names the pending change;
+  nothing else in that apply is written. Turning delivery on where it already points, or rotating the secret on its
+  own, applies at once. A held change never stores a secret, so an apply that sets a new secret together with such a
+  change is refused: apply the secret on its own first. The resource pages describe it.
 - `thoth_data_handling`: `require_client_findings` no longer defaults to `false`. Left out of the configuration, the
   workspace's current value is kept (new trial workspaces start with `true`), and `terraform destroy` no
   longer turns it off. Set it explicitly to manage it.
