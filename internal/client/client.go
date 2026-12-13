@@ -996,12 +996,20 @@ func (c *Client) GetAgent(ctx context.Context, agentID string) (map[string]any, 
 
 // RegisterAgent registers an agent, or updates its registration. It never
 // sets the enforcement mode (thoth_agent_enforcement does) and never changes
-// a quarantine.
+// a quarantine. A change made with an API key to an existing agent's owner, a
+// wider approved scope, or the registration of an agent Thoth discovered is not
+// applied: Thoth holds it for a signed-in org admin, and this returns a
+// *SettingsChangePendingError naming it. A first registration applies.
 func (c *Client) RegisterAgent(ctx context.Context, agentID, displayName, ownerEmail string, approvedScope []string) (map[string]any, error) {
 	out := map[string]any{}
 	payload := map[string]any{"display_name": displayName, "owner_email": ownerEmail, "approved_scope": approvedScope}
-	err := c.doJSON(ctx, http.MethodPut, c.tenantPath("agents/"+url.PathEscape(agentID)+"/register"), nil, payload, &out, false)
-	return out, err
+	if err := c.doJSON(ctx, http.MethodPut, c.tenantPath("agents/"+url.PathEscape(agentID)+"/register"), nil, payload, &out, false); err != nil {
+		return out, err
+	}
+	if pending := settingsChangePendingFrom(out); pending != nil {
+		return out, pending
+	}
+	return out, nil
 }
 
 // UpdateAgentEnforcement sets an agent's enforcement mode and, when

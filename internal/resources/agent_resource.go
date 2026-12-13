@@ -52,7 +52,10 @@ func (r *agentResource) Schema(_ context.Context, _ resource.SchemaRequest, resp
 			"workspace's organisation floor requires enforce; any other agent keeps its policy, which enforces by default. " +
 			"Updating it never " +
 			"changes the agent's mode or a quarantine. Thoth keeps an agent's registration with its decision " +
-			"history, so destroying this resource only removes it from Terraform state.",
+			"history, so destroying this resource only removes it from Terraform state. With an API key, a first " +
+			"registration applies, but a change to an existing agent's `owner_email`, an `approved_scope` that adds a tool, " +
+			"or registering an agent Thoth discovered is held for a signed-in org admin's approval: the apply fails naming " +
+			"the pending change and sets no state, and after the approval the next plan shows no difference.",
 		Attributes: map[string]schema.Attribute{
 			"id": schema.StringAttribute{
 				Computed:      true,
@@ -106,7 +109,7 @@ func (r *agentResource) Create(ctx context.Context, req resource.CreateRequest, 
 	}
 	next, err := r.apply(ctx, plan)
 	if err != nil {
-		resp.Diagnostics.AddError("Error registering agent", err.Error())
+		addHeldSettingsError(&resp.Diagnostics, "Agent registration", "Error registering agent", err)
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &next)...)
@@ -139,7 +142,7 @@ func (r *agentResource) Update(ctx context.Context, req resource.UpdateRequest, 
 	}
 	next, err := r.apply(ctx, plan)
 	if err != nil {
-		resp.Diagnostics.AddError("Error updating agent registration", err.Error())
+		addHeldSettingsError(&resp.Diagnostics, "Agent registration", "Error updating agent registration", err)
 		return
 	}
 	resp.Diagnostics.Append(resp.State.Set(ctx, &next)...)
