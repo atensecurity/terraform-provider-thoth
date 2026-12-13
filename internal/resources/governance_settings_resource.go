@@ -175,6 +175,10 @@ func (r *governanceSettingsResource) Delete(ctx context.Context, req resource.De
 		return
 	}
 	if _, err := r.client.UpdateTenantSettings(ctx, payload); err != nil {
+		// Clearing an enforced or declared set loosens it; from an API key it waits for an admin.
+		if warnHeldSettingsRestore(&resp.Diagnostics, "compliance declaration", err) {
+			return
+		}
 		resp.Diagnostics.AddError("Error clearing managed compliance declaration", err.Error())
 	}
 }
@@ -221,7 +225,8 @@ func (r *governanceSettingsResource) apply(
 	}
 	updated, err := r.client.UpdateTenantSettings(ctx, payload)
 	if err != nil {
-		diags.AddError("Error updating governance settings", err.Error())
+		// A held compliance declaration change: nothing in this apply was written, and no state is set.
+		addHeldSettingsError(diags, "Compliance declaration", "Error updating governance settings", err)
 		return governanceSettingsModel{}, false
 	}
 

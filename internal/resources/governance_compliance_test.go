@@ -133,6 +133,11 @@ func complianceServer(t *testing.T, capabilityChange func(map[string]any), updat
 			t.Error(err)
 		}
 		writes = append(writes, maps.Clone(payload))
+		if updateStatus == http.StatusAccepted {
+			w.WriteHeader(updateStatus)
+			_, _ = w.Write([]byte(`{"change_id":"0123456789abcdef01234567","status":"pending_approval","kind":"compliance_declaration","loosens":[{"field":"compliance_enforcement_mode"}],"expires_at":"2026-12-20T00:00:00Z","approval_required":true}`))
+			return
+		}
 		if updateStatus != 0 {
 			w.WriteHeader(updateStatus)
 			_, _ = w.Write([]byte(`{"error":"compliance_revision_conflict"}`))
@@ -290,5 +295,38 @@ func TestComplianceReadPreservesOwnershipAndUnmanagedDefaults(t *testing.T) {
 	got = flattenGovernanceSettings(payload, complianceModel("hipaa"), "test")
 	if got.DeclaredRegulatoryRegimes.String() != `["hipaa"]` || got.ComplianceEnforcementMode.ValueString() != "enforce" || got.ComplianceRevision.ValueInt64() != 5 {
 		t.Fatal(got)
+	}
+}
+
+// A key's apply that loosens the declaration is held by Thoth: the apply fails naming the pending change, and no
+// state is set, so the next plan still shows the change until an admin approves it.
+func TestComplianceApplyHeldForApprovalFailsWithTheChangeID(t *testing.T) {
+	r, writes := complianceServer(t, nil, http.StatusAccepted)
+	prior := complianceModel("hipaa")
+	prior.ComplianceRevision = types.Int64Value(4)
+	var d diag.Diagnostics
+	_, ok := r.apply(context.Background(), complianceModel("soc2"), prior, &d)
+	if ok || !d.HasError() || len(*writes) != 1 {
+		t.Fatalf("%v %v", *writes, d)
+	}
+	summary := d.Errors()[0].Summary()
+	if summary != "Compliance declaration change awaits an admin's approval (0123456789abcdef01234567)" {
+		t.Fatal(summary)
+	}
+	if !strings.Contains(d.Errors()[0].Detail(), "Nothing changed") {
+		t.Fatal(d.Errors()[0].Detail())
+	}
+}
+
+// A destroy whose clear is held warns and stops managing the declaration; the stored one stays until approved.
+func TestComplianceDestroyHeldForApprovalWarnsAndStopsManaging(t *testing.T) {
+	r, writes := complianceServer(t, nil, http.StatusAccepted)
+	var resp resource.DeleteResponse
+	r.Delete(context.Background(), resource.DeleteRequest{State: complianceTerraformState(t, true, 10)}, &resp)
+	if resp.Diagnostics.HasError() || len(*writes) != 1 || resp.Diagnostics.WarningsCount() != 1 {
+		t.Fatal(resp.Diagnostics)
+	}
+	if !strings.Contains(resp.Diagnostics.Warnings()[0].Summary(), "compliance declaration awaits an admin's approval") {
+		t.Fatal(resp.Diagnostics.Warnings()[0].Summary())
 	}
 }

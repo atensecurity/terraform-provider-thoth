@@ -4,7 +4,7 @@ All notable changes to `terraform-provider-thoth` are documented in this file.
 
 ## Unreleased
 
-Upgrade with the platform release that holds a key's loosening data handling or recipient policy change for an admin.
+Upgrade with the platform release that holds a key's loosening data handling, recipient policy or compliance declaration change for an admin.
 
 ### Changed
 
@@ -21,6 +21,11 @@ Upgrade with the platform release that holds a key's loosening data handling or 
   apply fails with an error that names the pending change, as `thoth_data_handling` does. A change that only tightens
   applies at once. `terraform destroy` warns instead of failing when its restore is held. The resource page has the
   table of what counts as loosening.
+- `thoth_governance_settings`: run with an organisation API key, a change that loosens the compliance declaration
+  (removing a declared regime, clearing the declaration, or moving it from `enforce` to `observe`) is no longer
+  applied. Thoth holds it for a signed-in org admin, and the apply fails with an error that names the pending change;
+  nothing else in that apply is written. A first declaration, an added regime or `observe` to `enforce` applies at
+  once. `terraform destroy` of a managed declaration warns instead of failing when its clear is held.
 - `thoth_data_handling`: `require_client_findings` no longer defaults to `false`. Left out of the configuration, the
   workspace's current value is kept (new trial workspaces start with `true`), and `terraform destroy` no
   longer turns it off. Set it explicitly to manage it.

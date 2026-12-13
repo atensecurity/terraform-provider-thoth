@@ -420,10 +420,18 @@ func (c *Client) GetTenantSettings(ctx context.Context) (map[string]any, error) 
 	return out, err
 }
 
+// UpdateTenantSettings writes the workspace settings. A compliance declaration change made with an API key that loosens
+// the declaration (a regime removed, or enforce left) is held for a signed-in org admin, and this returns a
+// *SettingsChangePendingError naming it; nothing in the request was applied.
 func (c *Client) UpdateTenantSettings(ctx context.Context, payload map[string]any) (map[string]any, error) {
 	out := map[string]any{}
-	err := c.doJSON(ctx, http.MethodPut, c.tenantPath("settings"), nil, payload, &out, true)
-	return out, err
+	if err := c.doJSON(ctx, http.MethodPut, c.tenantPath("settings"), nil, payload, &out, true); err != nil {
+		return out, err
+	}
+	if pending := settingsChangePendingFrom(out); pending != nil {
+		return out, pending
+	}
+	return out, nil
 }
 
 // orgSecurityPath is outside /thoth: GovAPI serves org security settings at

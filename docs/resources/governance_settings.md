@@ -56,6 +56,25 @@ add explicit declaration and mode configuration to take ownership.
 `extra_settings_json` cannot contain executable compliance fields, revision controls,
 identity hashes, or coverage fields. Use the typed attributes so the plan remains accurate.
 
+### Changes made with an API key
+
+Run with an organisation API key, a change that loosens the declaration is not applied. Thoth holds it until a
+signed-in org admin approves it with a fresh second factor, and the apply fails with an error that names the pending
+change ("Compliance declaration change awaits an admin's approval (<id>)"). No state is set, and nothing else in the
+same apply is written either. Running apply again before the approval returns the same pending change; after the
+approval, the next plan refreshes the declaration and shows no difference for it.
+
+| Change | With an API key |
+| --- | --- |
+| Remove a declared regime, or clear the declaration | Held for an admin |
+| `enforce` to `observe` (or clearing an enforced declaration) | Held for an admin |
+| A first declaration, an added regime, `observe` to `enforce`, or no change | Applied at once |
+
+`terraform destroy` of a managed declaration clears it, so with a key it warns that the clear awaits an admin's
+approval and stops managing the declaration; the stored declaration stays until a person approves. An admin approves
+with `thothctl settings changes approve <id>` signed in, or through the configuration MCP server
+(`preview_settings_change_decision`).
+
 See `examples/compliance-activation/` for the full example and actual local fixture plan
 outputs, including the observe-to-enforce diff. The fixture never contacts a real tenant.
 
