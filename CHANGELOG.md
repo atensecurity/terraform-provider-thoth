@@ -4,6 +4,8 @@ All notable changes to `terraform-provider-thoth` are documented in this file.
 
 ## Unreleased
 
+## 0.1.29 - 2026-12-13
+
 Upgrade with platform v0.6.56, which holds for an admin a key's loosening change to data handling, the
 outside-recipient guard, the compliance declaration, a fleet, an MCP vendor, the SIEM decision stream, an agent's
 governance profile, a compliance pack or its overrides, a model artifact, an agent's registration, device governance
