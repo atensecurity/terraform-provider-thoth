@@ -19,6 +19,30 @@ func addHeldSettingsError(diags *diag.Diagnostics, setting, summary string, err 
 	diags.AddError(summary, err.Error())
 }
 
+// heldSettingsKindLabels names, for a held change of PUT /thoth/settings, the setting that waits, so a resource that
+// writes several settings in one request (thoth_governance_settings) names the one Thoth held.
+var heldSettingsKindLabels = map[string]string{
+	"compliance_declaration": "Compliance declaration",
+	"siem_destination":       "SIEM destination",
+	"webhook_destination":    "Alert webhook",
+	"tool_risk_overrides":    "Tool risk overrides",
+	"mcp_control":            "MCP control",
+	"secret_broker":          "Secret broker",
+	"model_router":           "Model router",
+}
+
+// addHeldSettingsChangeError is addHeldSettingsError naming the setting from the held change's kind, or fallback when
+// the kind is not one this provider names.
+func addHeldSettingsChangeError(diags *diag.Diagnostics, fallback, summary string, err error) {
+	var pending *client.SettingsChangePendingError
+	if errors.As(err, &pending) {
+		if label, ok := heldSettingsKindLabels[pending.Kind]; ok {
+			fallback = label
+		}
+	}
+	addHeldSettingsError(diags, fallback, summary, err)
+}
+
 // warnHeldDeviceDisable reports a destroy whose turn-off of an MDM or browser provider or a browser policy Thoth held
 // for an admin's approval: Terraform stops managing it, and it stays on until a person approves turning it off. It
 // reports false when err is not a held change.

@@ -7,11 +7,24 @@ All notable changes to `terraform-provider-thoth` are documented in this file.
 Upgrade with platform v0.6.56, which holds for an admin a key's loosening change to data handling, the
 outside-recipient guard, the compliance declaration, a fleet, an MCP vendor, the SIEM decision stream, an agent's
 governance profile, a compliance pack or its overrides, a model artifact, an agent's registration, device governance
-(MDM and browser providers, browser policies), the SIEM destination or the alert webhook, and a key's apply of an
-exception's policy change.
+(MDM and browser providers, browser policies), the SIEM destination or the alert webhook, the tool risk overrides,
+MCP control, the secret broker or the model router, and a key's apply of an exception's policy change.
 
 ### Changed
 
+- `thoth_governance_settings`: run with an organisation API key, a change that lowers a tool's risk tier in
+  `tool_risk_overrides` (a lower tier, removing an override that raised the tool, a first override below the tier its
+  name gives, or a value Thoth does not know), or that loosens MCP control through `extra_settings_json` (turning it off,
+  `observe_only` or `pass_through_approved` on, or approving a host no current pattern covers), is no longer applied.
+  Thoth holds it for a signed-in org admin, and the apply fails with an error that names the setting and the pending
+  change; nothing else in that apply is written. Taking MCP control out of enforcement was refused before; it is now
+  held the same way. A change that only tightens applies at once. The resource page has the table.
+- `thoth_governance_settings`: run with an organisation API key, a change that loosens the secret broker
+  (`secret_broker_*`: a new or wider allowed host, any change to the auth bindings, strict endpoint mode or failing on a
+  missing secret turned off, turning it on or off, another provider) or the model router (`model_router_*`: turning it
+  off, a provider or model added to an allowlist or a list emptied, a failover provider that can take requests, or a
+  default that sends requests somewhere they were blocked or no one chose) is held for a signed-in org admin the same
+  way. Narrowing either applies at once.
 - `thoth_pack_assignment`: run with an organisation API key, a compliance pack change that loosens the agent's
   policy (a higher threshold, a softer enforcement mode, fewer forced blocks or holds, a removed or softened pack rule,
   removing an override that was stricter, or a change to a policy field Thoth does not rank) is no longer applied. Thoth

@@ -225,8 +225,9 @@ func (r *governanceSettingsResource) apply(
 	}
 	updated, err := r.client.UpdateTenantSettings(ctx, payload)
 	if err != nil {
-		// A held compliance declaration change: nothing in this apply was written, and no state is set.
-		addHeldSettingsError(diags, "Compliance declaration", "Error updating governance settings", err)
+		// A held change (the compliance declaration, the tool risk overrides or MCP control, from an API key): nothing in
+		// this apply was written, and no state is set.
+		addHeldSettingsChangeError(diags, "Settings", "Error updating governance settings", err)
 		return governanceSettingsModel{}, false
 	}
 

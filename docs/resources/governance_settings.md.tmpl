@@ -58,9 +58,11 @@ identity hashes, or coverage fields. Use the typed attributes so the plan remain
 
 ### Changes made with an API key
 
-Run with an organisation API key, a change that loosens the declaration is not applied. Thoth holds it until a
-signed-in org admin approves it with a fresh second factor, and the apply fails with an error that names the pending
-change ("Compliance declaration change awaits an admin's approval (<id>)"). No state is set, and nothing else in the
+Run with an organisation API key, a change that loosens the declaration, the tool risk overrides, MCP control
+(set through `extra_settings_json`), the secret broker or the model router is not applied. Thoth holds it until a signed-in org admin approves it with a
+fresh second factor, and the apply fails with an error that names the setting and the pending change ("Compliance
+declaration change awaits an admin's approval (<id>)", or "Tool risk overrides ..." or "MCP control ..."). An apply
+that loosens more than one of them is refused (`settings_change_split`): apply each change on its own. No state is set, and nothing else in the
 same apply is written either. Running apply again before the approval returns the same pending change; after the
 approval, the next plan refreshes the declaration and shows no difference for it.
 
@@ -69,6 +71,13 @@ approval, the next plan refreshes the declaration and shows no difference for it
 | Remove a declared regime, or clear the declaration | Held for an admin |
 | `enforce` to `observe` (or clearing an enforced declaration) | Held for an admin |
 | A first declaration, an added regime, `observe` to `enforce`, or no change | Applied at once |
+| `tool_risk_overrides`: a tool's tier lowered, an override that raised a tool above the tier its name gives removed, a first override below that tier, or a value Thoth does not know (`low`, `medium`, `high` and `critical` are known) | Held for an admin |
+| `tool_risk_overrides`: a tier raised, an override that lowered a tool removed, or no change | Applied at once |
+| `mcp_control`: turned off, `observe_only` on, `pass_through_approved` on, or an approved host pattern no current one covers (a new host, or a wider wildcard) | Held for an admin |
+| `mcp_control`: toward enforcement, fewer approved hosts, a name a current wildcard covers, or no change | Applied at once |
+| `secret_broker_*`: a new or wider allowed host, the host list emptied, any change to the auth bindings (other than an `id`), strict endpoint mode or failing on a missing secret turned off, turning the broker on or off, another provider | Held for an admin |
+| `model_router_*`: turned off, a provider or model added to an allowlist or a list emptied, a failover provider that can take requests, a default that lets requests naming none through where they were blocked or sends them where no one chose | Held for an admin |
+| `secret_broker_*` or `model_router_*`: narrowed, or no change | Applied at once |
 
 `terraform destroy` of a managed declaration clears it, so with a key it warns that the clear awaits an admin's
 approval and stops managing the declaration; the stored declaration stays until a person approves. An admin approves

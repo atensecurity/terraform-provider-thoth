@@ -1113,6 +1113,8 @@ func (c *Client) UpdateDataHandling(ctx context.Context, toolArguments, prompts 
 type SettingsChangePendingError struct {
 	ChangeID  string
 	ExpiresAt string
+	// Kind names the setting that waits (for example tool_risk_overrides or mcp_control).
+	Kind string
 	// Loosens names each field the change loosens.
 	Loosens []string
 }
@@ -1141,6 +1143,7 @@ func settingsChangePendingFrom(out map[string]any) *SettingsChangePendingError {
 	}
 	pending := &SettingsChangePendingError{ChangeID: id}
 	pending.ExpiresAt, _ = out["expires_at"].(string)
+	pending.Kind, _ = out["kind"].(string)
 	if loosens, ok := out["loosens"].([]any); ok {
 		for _, item := range loosens {
 			if entry, ok := item.(map[string]any); ok {
