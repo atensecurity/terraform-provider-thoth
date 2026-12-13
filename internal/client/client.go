@@ -514,10 +514,19 @@ func (c *Client) ListMDMProviders(ctx context.Context) ([]map[string]any, error)
 	return extractDataArray(out)
 }
 
+// UpsertMDMProvider creates or changes one. Made with an API key, a change that loosens device governance (turns a provider or
+// policy off, moves a policy toward monitor, or changes its provider or rules) is not applied: Thoth holds it for a
+// signed-in org admin, and this returns a *SettingsChangePendingError naming it. Such a change that also changes a
+// provider's credentials is refused (400): send the credential change on its own.
 func (c *Client) UpsertMDMProvider(ctx context.Context, payload map[string]any) (map[string]any, error) {
 	out := map[string]any{}
-	err := c.doJSON(ctx, http.MethodPost, c.tenantPath("mdm/providers"), nil, payload, &out, true)
-	return out, err
+	if err := c.doJSON(ctx, http.MethodPost, c.tenantPath("mdm/providers"), nil, payload, &out, true); err != nil {
+		return out, err
+	}
+	if pending := settingsChangePendingFrom(out); pending != nil {
+		return out, pending
+	}
+	return out, nil
 }
 
 func (c *Client) StartMDMSync(ctx context.Context, provider string) (map[string]any, error) {
@@ -543,10 +552,19 @@ func (c *Client) ListBrowserProviders(ctx context.Context) ([]map[string]any, er
 	return extractDataArray(out)
 }
 
+// UpsertBrowserProvider creates or changes one. Made with an API key, a change that loosens device governance (turns a provider or
+// policy off, moves a policy toward monitor, or changes its provider or rules) is not applied: Thoth holds it for a
+// signed-in org admin, and this returns a *SettingsChangePendingError naming it. Such a change that also changes a
+// provider's credentials is refused (400): send the credential change on its own.
 func (c *Client) UpsertBrowserProvider(ctx context.Context, payload map[string]any) (map[string]any, error) {
 	out := map[string]any{}
-	err := c.doJSON(ctx, http.MethodPost, c.tenantPath("browser/providers"), nil, payload, &out, true)
-	return out, err
+	if err := c.doJSON(ctx, http.MethodPost, c.tenantPath("browser/providers"), nil, payload, &out, true); err != nil {
+		return out, err
+	}
+	if pending := settingsChangePendingFrom(out); pending != nil {
+		return out, pending
+	}
+	return out, nil
 }
 
 func (c *Client) ListBrowserPolicies(ctx context.Context, provider string) ([]map[string]any, error) {
@@ -562,10 +580,19 @@ func (c *Client) ListBrowserPolicies(ctx context.Context, provider string) ([]ma
 	return extractDataArray(out)
 }
 
+// UpsertBrowserPolicy creates or changes one. Made with an API key, a change that loosens device governance (turns a provider or
+// policy off, moves a policy toward monitor, or changes its provider or rules) is not applied: Thoth holds it for a
+// signed-in org admin, and this returns a *SettingsChangePendingError naming it. Such a change that also changes a
+// provider's credentials is refused (400): send the credential change on its own.
 func (c *Client) UpsertBrowserPolicy(ctx context.Context, payload map[string]any) (map[string]any, error) {
 	out := map[string]any{}
-	err := c.doJSON(ctx, http.MethodPost, c.tenantPath("browser/policies"), nil, payload, &out, true)
-	return out, err
+	if err := c.doJSON(ctx, http.MethodPost, c.tenantPath("browser/policies"), nil, payload, &out, true); err != nil {
+		return out, err
+	}
+	if pending := settingsChangePendingFrom(out); pending != nil {
+		return out, pending
+	}
+	return out, nil
 }
 
 func (c *Client) ListBrowserEnrollments(ctx context.Context, provider, status string) ([]map[string]any, error) {

@@ -159,6 +159,9 @@ func (r *browserPolicyResource) Delete(ctx context.Context, req resource.DeleteR
 	}
 	_, err := r.client.UpsertBrowserPolicy(ctx, payload)
 	if err != nil {
+		if warnHeldDeviceDisable(&resp.Diagnostics, "browser policy", err) {
+			return
+		}
 		resp.Diagnostics.AddWarning("Failed to deactivate browser policy on delete", err.Error())
 	}
 }
@@ -231,7 +234,7 @@ func (r *browserPolicyResource) upsert(ctx context.Context, plan, prior browserP
 
 	row, err := r.client.UpsertBrowserPolicy(ctx, payload)
 	if err != nil {
-		diags.AddError("Error upserting browser policy", err.Error())
+		addHeldSettingsError(diags, "Browser policy", "Error upserting browser policy", err)
 		return browserPolicyModel{}, false
 	}
 	return flattenBrowserPolicy(row, plan, r.tenantID), true

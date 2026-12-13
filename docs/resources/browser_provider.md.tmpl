@@ -20,3 +20,23 @@ resource "thoth_browser_provider" "chrome" {
   })
 }
 ```
+
+## Changes made with an API key
+
+Only a signed-in security admin loosens device governance. Run with an organisation API key, a change that loosens is
+not applied: Thoth records a pending change and the apply fails naming it. A signed-in org admin with a fresh second
+factor approves it (`thothctl settings changes approve <id>`, or `preview_settings_change_decision` over MCP).
+
+| Object | Loosens | Tightens or no change |
+| --- | --- | --- |
+| MDM provider | `enabled` true to false | Turning it on; renaming |
+| Browser provider | `enabled` true to false | Turning it on; renaming |
+| Browser policy | Every create, update or activation made with an API key, whatever it changes (every save changes the policy's version, which decides the policy browsers apply) | An exact no-op |
+
+Credentials are never stored in a pending change, and an API key never changes them: any change to a provider's
+`config_json` made with an API key is refused with 403, plain secrets included. Rotate credentials as a signed-in admin
+(`use_thothctl_session = true` after `thothctl auth login`). Sending the stored config back unchanged changes nothing. Creating an object that does not exist yet applies at once. `terraform destroy` turns the object off; with an API
+key that is held too, and the destroy finishes with a warning naming the pending change.
+
+A key's `version` for a browser policy is ignored: the server assigns it. A config field the configuration leaves out is
+kept.

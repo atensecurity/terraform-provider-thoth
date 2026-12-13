@@ -12,6 +12,13 @@ Upgrade with the platform release that holds a key's loosening data handling, re
   for a signed-in org admin with a fresh second factor, who is not the person who requested the exception: the apply
   fails with an error that names the pending change, nothing is in force and the exception's temporary override stays.
   After the admin approves it, the next apply completes without applying it again.
+- `thoth_mdm_provider` and `thoth_browser_provider`: run with an organisation API key, turning a provider off is no
+  longer applied. Thoth holds it for a signed-in org admin, and the apply fails with an error that names the pending
+  change; `terraform destroy` (which turns it off) warns instead and stops managing it. Run with an API key, any change
+  to `config_json` is refused with 403, plain secrets included: rotate credentials as a signed-in admin.
+- `thoth_browser_policy`: run with an organisation API key, every create, change or activation of a policy waits for
+  a signed-in org admin (every save changes the version, which decides the policy browsers apply), and the apply fails
+  naming the pending change. A key's `version` is ignored.
 - `thoth_data_handling`: run with an organisation API key, a change that loosens anything (keeps more of tool
   arguments or prompts, relies on a client's local scan or on more scanner rulesets, or stops requiring a scan) is no
   longer applied. Thoth holds it as a pending change for a signed-in org admin, and the apply fails with an error that

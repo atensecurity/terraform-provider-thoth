@@ -154,6 +154,9 @@ func (r *mdmProviderResource) Delete(ctx context.Context, req resource.DeleteReq
 	}
 	_, err := r.client.UpsertMDMProvider(ctx, payload)
 	if err != nil {
+		if warnHeldDeviceDisable(&resp.Diagnostics, "MDM provider", err) {
+			return
+		}
 		resp.Diagnostics.AddWarning("Failed to disable MDM provider during delete", err.Error())
 	}
 }
@@ -201,7 +204,7 @@ func (r *mdmProviderResource) upsert(ctx context.Context, plan, prior mdmProvide
 
 	row, err := r.client.UpsertMDMProvider(ctx, payload)
 	if err != nil {
-		diags.AddError("Error upserting MDM provider", err.Error())
+		addHeldSettingsError(diags, "MDM provider", "Error upserting MDM provider", err)
 		return mdmProviderModel{}, false
 	}
 	return flattenMDMProvider(row, plan, r.tenantID), true

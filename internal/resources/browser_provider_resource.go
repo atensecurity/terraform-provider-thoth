@@ -138,6 +138,9 @@ func (r *browserProviderResource) Delete(ctx context.Context, req resource.Delet
 	}
 	_, err := r.client.UpsertBrowserProvider(ctx, payload)
 	if err != nil {
+		if warnHeldDeviceDisable(&resp.Diagnostics, "browser provider", err) {
+			return
+		}
 		resp.Diagnostics.AddWarning("Failed to disable browser provider on delete", err.Error())
 	}
 }
@@ -192,7 +195,7 @@ func (r *browserProviderResource) upsert(ctx context.Context, plan, prior browse
 
 	row, err := r.client.UpsertBrowserProvider(ctx, payload)
 	if err != nil {
-		diags.AddError("Error upserting browser provider", err.Error())
+		addHeldSettingsError(diags, "Browser provider", "Error upserting browser provider", err)
 		return browserProviderModel{}, false
 	}
 	return flattenBrowserProvider(row, plan, r.tenantID), true

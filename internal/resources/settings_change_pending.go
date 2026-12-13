@@ -19,6 +19,19 @@ func addHeldSettingsError(diags *diag.Diagnostics, setting, summary string, err 
 	diags.AddError(summary, err.Error())
 }
 
+// warnHeldDeviceDisable reports a destroy whose turn-off of an MDM or browser provider or a browser policy Thoth held
+// for an admin's approval: Terraform stops managing it, and it stays on until a person approves turning it off. It
+// reports false when err is not a held change.
+func warnHeldDeviceDisable(diags *diag.Diagnostics, setting string, err error) bool {
+	var pending *client.SettingsChangePendingError
+	if !errors.As(err, &pending) {
+		return false
+	}
+	diags.AddWarning("Turning off the "+setting+" awaits an admin's approval ("+pending.ChangeID+")",
+		"Terraform has stopped managing the "+setting+"; it stays on until an admin approves. "+pending.Error())
+	return true
+}
+
 // warnHeldSettingsRestore reports a destroy whose restore Thoth held for an admin's approval: Terraform stops managing
 // the setting and the stored value stays as it is until a person approves the restore. It reports false when err is
 // not a held change.
