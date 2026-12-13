@@ -4,7 +4,7 @@ All notable changes to `terraform-provider-thoth` are documented in this file.
 
 ## Unreleased
 
-Upgrade with the platform release that holds a key's loosening data handling, recipient policy, compliance declaration, fleet, MCP vendor or SIEM decision stream change, or an exception's policy change apply, for an admin.
+Upgrade with the platform release that holds a key's loosening data handling, recipient policy, compliance declaration, fleet, MCP vendor, SIEM decision stream or model artifact change, or an exception's policy change apply, for an admin.
 
 ### Changed
 
@@ -48,6 +48,12 @@ Upgrade with the platform release that holds a key's loosening data handling, re
   admin and the apply fails naming the pending change. A change that only sends more applies at once. `terraform
   destroy` with a key on a running stream warns instead of turning it off: the stream keeps running until an admin
   approves.
+- `thoth_model_artifact`: run with an organisation API key, a step that loosens an artifact's checks (registering with
+  no `digest_sha256`, the `sovereign` profile or a signing status that claims a check; a `passed` screening; a
+  provenance result of `verified` that is not Thoth's own cryptographic check; activating on a waiver, a manual
+  attestation or with no digest) is no longer applied. Thoth holds it for a signed-in org admin, and the apply fails
+  with an error that names the pending change. A held registration sets no state. `waiver_reason` with a key now fails
+  with `key_loosening_needs_person`: a waiver is a person's decision. The resource page has the table.
 - `thoth_data_handling`: `require_client_findings` no longer defaults to `false`. Left out of the configuration, the
   workspace's current value is kept (new trial workspaces start with `true`), and `terraform destroy` no
   longer turns it off. Set it explicitly to manage it.

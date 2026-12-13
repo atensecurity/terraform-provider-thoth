@@ -13,6 +13,13 @@ import (
 // registered once and then moves through provenance verification, screening
 // or a waiver, and activation. GovAPI has no update or delete route: the
 // record and its activation evidence are kept.
+//
+// Made with an API key, a registration, screening result, provenance
+// verification or activation that loosens (registering with no digest, the
+// sovereign profile or a claimed signing status; recording a pass; a manual
+// provenance attestation; activating on a waiver or an attestation) is not
+// applied: Thoth holds it for a signed-in org admin and these return a
+// *SettingsChangePendingError naming it. A key cannot waive screening.
 
 func (c *Client) modelArtifactPath(artifactID, action string) (string, error) {
 	id := strings.TrimSpace(artifactID)
@@ -44,8 +51,13 @@ func (c *Client) GetModelArtifact(ctx context.Context, artifactID string) (map[s
 
 func (c *Client) CreateModelArtifact(ctx context.Context, payload map[string]any) (map[string]any, error) {
 	out := map[string]any{}
-	err := c.doJSON(ctx, http.MethodPost, c.tenantPath("model-artifacts"), nil, payload, &out, false)
-	return out, err
+	if err := c.doJSON(ctx, http.MethodPost, c.tenantPath("model-artifacts"), nil, payload, &out, false); err != nil {
+		return out, err
+	}
+	if pending := settingsChangePendingFrom(out); pending != nil {
+		return out, pending
+	}
+	return out, nil
 }
 
 // modelArtifactAction posts one lifecycle step. These are not retried: a
@@ -61,6 +73,9 @@ func (c *Client) modelArtifactAction(ctx context.Context, artifactID, action str
 	out := map[string]any{}
 	if err := c.doJSON(ctx, http.MethodPost, path, nil, payload, &out, false); err != nil {
 		return nil, fmt.Errorf("%s: %w", action, err)
+	}
+	if pending := settingsChangePendingFrom(out); pending != nil {
+		return out, pending
 	}
 	return out, nil
 }

@@ -2,6 +2,7 @@ package resources
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 
@@ -244,6 +245,12 @@ func (r *modelArtifactResource) Create(ctx context.Context, req resource.CreateR
 		if strings.Contains(detail, "already exists") {
 			detail += "\n\nRegistered artifacts cannot change. Give the new artifact a different artifact_id."
 		}
+		var pending *client.SettingsChangePendingError
+		if errors.As(err, &pending) {
+			// Nothing was registered: a signed-in admin approves the registration, and the next apply finds it.
+			addHeldSettingsError(&resp.Diagnostics, "Model artifact registration", "Error registering model artifact", err)
+			return
+		}
 		resp.Diagnostics.AddError("Error registering model artifact", detail)
 		return
 	}
@@ -302,7 +309,7 @@ func (r *modelArtifactResource) runSteps(ctx context.Context, plan modelArtifact
 		}
 		out, err := r.client.VerifyModelArtifactProvenance(ctx, id, provenancePayload(p, plan.ProvenanceProfile))
 		if err != nil {
-			diags.AddError("Error verifying model artifact provenance", err.Error())
+			addHeldSettingsError(diags, "Model artifact provenance", "Error verifying model artifact provenance", err)
 			return
 		}
 		if status := tfhelpers.GetString(tfhelpers.GetMap(out, "provenance_verification"), "status"); status != "verified" {
@@ -324,13 +331,17 @@ func (r *modelArtifactResource) runSteps(ctx context.Context, plan modelArtifact
 			payload["screening_notes"] = s.Notes.ValueString()
 		}
 		if _, err := r.client.ScreenModelArtifact(ctx, id, payload); err != nil {
-			diags.AddError("Error recording model artifact screening", err.Error())
+			addHeldSettingsError(diags, "Model artifact screening", "Error recording model artifact screening", err)
 			return
 		}
 	}
 	if knownString(plan.WaiverReason) && changed(plan.WaiverReason, priorOr(prior, func(m modelArtifactModel) attr.Value { return m.WaiverReason })) {
 		if _, err := r.client.WaiveModelArtifact(ctx, id, plan.WaiverReason.ValueString()); err != nil {
-			diags.AddError("Error waiving model artifact screening", err.Error())
+			detail := err.Error()
+			if strings.Contains(detail, "key_loosening_needs_person") {
+				detail += "\n\nA screening waiver is a person's decision: an API key cannot make it. Run this as a signed-in admin (use_thothctl_session = true after thothctl auth login)."
+			}
+			diags.AddError("Error waiving model artifact screening", detail)
 			return
 		}
 	}
@@ -346,7 +357,7 @@ func (r *modelArtifactResource) runSteps(ctx context.Context, plan modelArtifact
 	}
 	if tfhelpers.GetString(latest, "lifecycle_status") != "active" {
 		if _, err := r.client.ActivateModelArtifact(ctx, id); err != nil {
-			diags.AddError("Error activating model artifact", err.Error())
+			addHeldSettingsError(diags, "Model artifact activation", "Error activating model artifact", err)
 			return
 		}
 	}

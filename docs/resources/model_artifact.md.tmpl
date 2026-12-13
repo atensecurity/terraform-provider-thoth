@@ -32,3 +32,41 @@ resource "thoth_model_artifact" "fraud_scorer" {
   activate = true
 }
 ```
+
+## Changes made with an API key
+
+Only a signed-in security admin loosens Thoth's controls. When this resource runs with an organisation API key
+(`org_api_key` or `org_api_key_file` in the provider block) and a step loosens the artifact's checks, Thoth does not
+apply it. It records a pending change, and the apply fails with an error such as:
+
+```text
+Error: Model artifact activation change awaits an admin's approval (6751f0c2a1b2c3d4e5f60718)
+
+Thoth did not apply this change: it was made with an API key and loosens screening_status, so it waits for a
+signed-in org admin's approval (pending change 6751f0c2a1b2c3d4e5f60718). It expires 2026-12-20T12:00:00Z. Nothing
+changed. ...
+```
+
+What counts as loosening, step by step:
+
+| Step | Loosens | Applies at once |
+| --- | --- | --- |
+| Register | No `digest_sha256`; `provenance_profile = "sovereign"`; a `signing_status` other than empty, `unknown`, `unsigned`, `signed` or `pending` | A registration with a digest, the `connected` profile and a signing status from that list |
+| `screening` | `passed`, or a result that moves a rejected artifact back toward use | `failed`, or `passed` to `pending` |
+| `provenance` | Any `verified` result on an artifact whose provenance is `revoked` or `failed` (only a person undoes those), even when Thoth's own check passes. Otherwise a `verified` result that is not Thoth's own cryptographic check: `manual_status = "verified"`, the `tenant_managed_keys` mode, or `sigstore_keyless` with signature verification turned off. A result that moves `failed` or `revoked` back to `pending` | `verified` by Thoth's cryptographic check in the `sigstore_keyless` mode; `failed` or `revoked` |
+| `activate` | Activating an artifact that is `rejected` or only `registered` (not `screened` or `waived`); activating on a screening waiver, on a manual provenance attestation, or with no digest | Activating an artifact that passed screening, whose provenance Thoth checked and that has a digest |
+| `waiver_reason` | Always: an API key cannot waive screening, and the apply fails with `key_loosening_needs_person` | |
+
+A step that loosens one thing and tightens another waits as a whole. A signed-in org admin with a fresh second factor
+(or, on a keyless stack, a fresh sign-in) approves or rejects the change: `thothctl settings changes show <id>`, then
+`thothctl settings changes approve <id>`, or through the configuration MCP server (`list_pending_settings_changes`,
+`preview_settings_change_decision`), which asks the person to confirm in the browser or with `thothctl confirm`.
+Approval applies exactly what the key asked for, only if the artifact is still what it was when the key asked, and
+only once. A pending change expires after seven days.
+
+A held registration records nothing in state, because the artifact does not exist yet; after the approval, the next
+apply finds it and runs the remaining steps. A held screening, verification or activation keeps the artifact in state
+as Thoth holds it, so the next plan still shows the step until it is approved.
+
+To make a loosening change yourself, run the provider as a signed-in admin (`use_thothctl_session = true` after
+`thothctl auth login`).
