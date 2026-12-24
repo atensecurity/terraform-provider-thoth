@@ -67,6 +67,40 @@ check `status` after an apply.
 `enabled = false` turns a rule off. Turning it back on is allowed for content a different person
 approved.
 
+## Hold an action after a sensitive read
+
+A tool rule can apply only after the session has already made an allowed call to a sensitive
+source. `after_tools` names those sources by tool name (patterns with `*` and `?`); `after_class`
+names them by the class the workspace declared for the tool (`thoth_tool_classification`), so a new
+source is added by declaring it, not by editing the rule. Today `after_class` accepts
+`sensitive_data_access`. With both, either one arms the rule.
+
+```terraform
+resource "thoth_tool_classification" "ehr_lookup" {
+  tool_name = "ehr_lookup"
+  classes   = ["sensitive_data_access"]
+}
+
+resource "thoth_policy" "hold_publish_after_sensitive_read" {
+  environment = "prod"
+  name        = "Hold publish after a sensitive read"
+  type        = "scope"
+  enforcement = "review"
+  applied_to  = ["all"]
+
+  rules_json = jsonencode({
+    tool_names  = ["git_push", "send_email"]
+    after_class = ["sensitive_data_access"]
+  })
+}
+```
+
+It works by tool class, not data: Thoth does not inspect or classify what a call returns. A tool
+with no such declaration never arms the rule, whatever it is named, and names match exactly. A
+class declared or removed takes up to 5 seconds to apply (up to 60 seconds during a store outage)
+and affects new calls only. The `thoth_policy_arming_tools` data source lists the tools that arm
+it. An unknown class is refused with an error that names the field.
+
 Import with `environment/policy_id`:
 
 ```shell
