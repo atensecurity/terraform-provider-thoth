@@ -96,6 +96,42 @@ class declared or removed takes up to 5 seconds to apply (up to 60 seconds durin
 and affects new calls only. The `thoth_policy_arming_tools` data source lists the tools that arm
 it. An unknown class is refused with an error that names the field.
 
+## Deny or hold an agent's calls by declared tool class
+
+`action_classes` matches every call to a tool the workspace has declared with one of the listed
+classes (`thoth_tool_classification`): `read`, `write`, `delete`, `execute`, `export`,
+`external_call`, `bulk_operation`, `credential_access` or `sensitive_data_access`. It is the rule's
+whole condition, so it takes no `tool`, `tool_names` or other condition beside it. Scope it with
+`applied_to`. A tool declared later is covered without editing the rule. On an agent that runs a
+governance profile the rule is added beside the profile's own rules, and a `block` or `review` rule can
+only make a decision stricter.
+
+```terraform
+resource "thoth_policy" "scheduling_no_sensitive_sources" {
+  environment = "prod"
+  name        = "Scheduling agent does not call sensitive sources"
+  type        = "data_access"
+  enforcement = "block"
+  applied_to  = ["scheduling-agent"]
+
+  rules_json = jsonencode({
+    action_classes = ["sensitive_data_access"]
+  })
+}
+```
+
+It works by tool class, not data: Thoth does not inspect what a call returns. One addition: a declared
+tool called with a `path` argument that contains `patient`, `phi` or `medical` counts as
+`sensitive_data_access` too. A tool with no such declaration is not matched, whatever it is named, so declare your
+sensitive sources. A declaration applies to the exact name; a name that differs only in case stays
+unclassified, with the declared classes added on top. MCP tools arrive as `mcp__<server>__<tool>`
+with the server name from the developer's own client configuration, so pair the rule with
+`allowed_tools` or the agent's approved scope. When the declared classes cannot be read, a `block`
+or `review` rule matches (fails closed). A class declared or removed takes up to 5 seconds to
+apply. While a rule in force matches by a class, an API key cannot remove a declaration that carries it (a
+`terraform destroy` with a key is refused); a signed-in admin can. An unknown class is refused with an error
+that names the field.
+
 Import with `environment/policy_id`:
 
 ```shell

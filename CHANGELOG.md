@@ -11,6 +11,9 @@ All notable changes to `terraform-provider-thoth` are documented in this file.
   `thoth_tool_classification`. It works by the class declared for a tool. Needs a platform release that accepts `after_class`.
 - `thoth_policy_arming_tools` data source: which declared tools arm an `after_class` rule, and a plain message when none
   does.
+- `thoth_policy`: `rules_json` can carry `action_classes`, a rule that matches every call to a tool the workspace
+  declared with one of the listed classes, for example `block` for one agent on `sensitive_data_access`. It works by
+  tool class, not data. Needs a platform release that accepts `action_classes`.
 
 ### Fixed
 
