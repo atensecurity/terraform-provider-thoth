@@ -84,10 +84,11 @@ resource argument, and never drive a `for_each` from them.
 - **Confirming a tool as `read` is a loosening.** It lifts the hold on a tool that is unconfirmed today, so the agent
   can use it without a person's approval. Confirm a read only when the recorded calls show it only reads.
 - **Who may change a declaration today.** Declaring a tool requires an admin. A person signs in with recent MFA. An
-  organization-scoped API key with the `write` permission is treated as an admin and makes the same change **without a
-  second factor**, so a Terraform run with such a key can confirm a tool as a read today.
+  organization-scoped API key with the `write` permission can only keep a tool as restricted as it is, or restrict it
+  more. First declaring a tool as only `read`, `write` or `sensitive_data_access` with a key is refused (HTTP 403,
+  `key_loosening_needs_person`): a signed-in admin does it.
 - **Designed, not built:** under the layered controls design, confirming a read once an organization layer locks the
-  setting will need an organization admin's approval, and an API key will be able only to tighten. Neither ships yet.
+  setting will need an organization admin's approval.
 
 ## Reading the answer
 
