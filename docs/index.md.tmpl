@@ -112,6 +112,21 @@ provider "thoth" {
 }
 ```
 
+`org_api_key_file` takes the file the way thothctl does: the bare key, or the JSON that
+`thothctl api-keys create --organization --json` prints, whose `api_key` field (exact name) is used. Whitespace
+around the key is ignored. A file that is empty, is JSON without an `api_key` string, or holds a
+value with spaces, line breaks or control characters fails provider initialization with an error
+that names the file and never shows its contents. `admin_bearer_token_file` takes the bare token or
+a JSON object with a `token` string (exact name), and is refused, with the same kind of error, when it
+is empty, starts with `{` but is not such an object, or holds spaces, line breaks or control characters.
+
+Provider 0.1.29 and earlier send the whole file as the key, so with one of those versions save the
+bare key instead:
+
+```shell
+(umask 077; jq -er '.api_key' org-key.json > org-key.txt.new) && mv org-key.txt.new org-key.txt
+```
+
 ### Admin Token Example
 
 ```terraform

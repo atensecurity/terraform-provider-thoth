@@ -12,6 +12,19 @@ All notable changes to `terraform-provider-thoth` are documented in this file.
 - `thoth_policy_arming_tools` data source: which declared tools arm an `after_class` rule, and a plain message when none
   does.
 
+### Fixed
+
+- `org_api_key_file` now reads the file the way `thothctl` does: the bare key, or the JSON that
+  `thothctl api-keys create --organization --json` saves, whose `api_key` field (exact name) is used. Before, the provider sent
+  the whole file as the key, so a plan with that JSON file failed with `net/http: invalid header field value for
+  "X-Api-Key"`. A file that is empty, is JSON without an `api_key` string, or holds a value with spaces, line breaks
+  or control characters now fails provider initialization with an error that names the file and never shows its
+  contents.
+- `admin_bearer_token_file` takes the bare token or a JSON object with a `token` string (exact name), as `thothctl`
+  reads a saved sign-in. A file that is empty, starts with `{` but is not such an object, or holds spaces, line
+  breaks or control characters now fails provider initialization with an error that names the file; before, the
+  provider sent the file's whole text as the bearer token.
+
 ## 0.1.29 - 2026-12-13
 
 Upgrade with platform v0.6.56, which holds for an admin a key's loosening change to data handling, the

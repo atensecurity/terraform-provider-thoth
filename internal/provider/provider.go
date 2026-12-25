@@ -121,7 +121,7 @@ func (p *thothProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp
 			},
 			"admin_bearer_token_file": schema.StringAttribute{
 				Optional:    true,
-				Description: "Path to a file containing the admin bearer token.",
+				Description: "Path to a file containing the admin bearer token: the bare token, or a JSON object with a `token` field.",
 			},
 			"org_api_key": schema.StringAttribute{
 				Optional:    true,
@@ -130,7 +130,7 @@ func (p *thothProvider) Schema(_ context.Context, _ provider.SchemaRequest, resp
 			},
 			"org_api_key_file": schema.StringAttribute{
 				Optional:    true,
-				Description: "Path to a file containing the organization-scoped API key.",
+				Description: "Path to a file containing the organization-scoped API key: the bare key, or the JSON that `thothctl api-keys create --json` prints (its `api_key` field is used).",
 			},
 			"use_thothctl_session": schema.BoolAttribute{
 				Optional: true,
@@ -272,15 +272,16 @@ func (p *thothProvider) Configure(ctx context.Context, req provider.ConfigureReq
 			)
 			return
 		}
-		token = strings.TrimSpace(string(b))
-		if token == "" {
+		parsed, err := parseBearerTokenFileContents(string(b))
+		if err != nil {
 			resp.Diagnostics.AddAttributeError(
 				path.Root("admin_bearer_token_file"),
-				"Empty token file",
-				fmt.Sprintf("Token file %q is empty.", tokenFile),
+				"Unusable token file",
+				fmt.Sprintf("Token file %q cannot be used: %v.", tokenFile, err),
 			)
 			return
 		}
+		token = parsed
 	}
 	if orgAPIKey == "" && orgAPIKeyFile != "" {
 		b, err := os.ReadFile(orgAPIKeyFile)
@@ -292,15 +293,16 @@ func (p *thothProvider) Configure(ctx context.Context, req provider.ConfigureReq
 			)
 			return
 		}
-		orgAPIKey = strings.TrimSpace(string(b))
-		if orgAPIKey == "" {
+		parsed, err := parseAPIKeyFileContents(string(b))
+		if err != nil {
 			resp.Diagnostics.AddAttributeError(
 				path.Root("org_api_key_file"),
-				"Empty API key file",
-				fmt.Sprintf("API key file %q is empty.", orgAPIKeyFile),
+				"Unusable API key file",
+				fmt.Sprintf("API key file %q cannot be used: %v.", orgAPIKeyFile, err),
 			)
 			return
 		}
+		orgAPIKey = parsed
 	}
 	if token != "" && orgAPIKey != "" {
 		resp.Diagnostics.AddError(

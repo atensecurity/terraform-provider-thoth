@@ -1129,7 +1129,7 @@ func (e *SettingsChangePendingError) Error() string {
 		expires = " It expires " + e.ExpiresAt + "."
 	}
 	return fmt.Sprintf("Thoth did not apply this change: it was made with an API key and loosens %s, so it waits for a signed-in org admin's approval (pending change %s).%s "+
-		"Nothing changed. An admin approves it with `thothctl settings changes approve %s` (signed in, with a fresh second factor) or through the configuration MCP server "+
+		"Nothing changed. An admin approves it with `thothctl settings changes approve %s` (signed in again just before, with a second factor where the deployment requires one) or through the configuration MCP server "+
 		"(preview_settings_change_decision); then run apply again, which finds the setting already as configured. Running apply again before then returns the same pending change.",
 		loosens, e.ChangeID, expires, e.ChangeID)
 }

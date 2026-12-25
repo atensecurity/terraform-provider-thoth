@@ -114,6 +114,21 @@ provider "thoth" {
 }
 ```
 
+`org_api_key_file` takes the file the way thothctl does: the bare key, or the JSON that
+`thothctl api-keys create --organization --json` prints, whose `api_key` field (exact name) is used. Whitespace
+around the key is ignored. A file that is empty, is JSON without an `api_key` string, or holds a
+value with spaces, line breaks or control characters fails provider initialization with an error
+that names the file and never shows its contents. `admin_bearer_token_file` takes the bare token or
+a JSON object with a `token` string (exact name), and is refused, with the same kind of error, when it
+is empty, starts with `{` but is not such an object, or holds spaces, line breaks or control characters.
+
+Provider 0.1.29 and earlier send the whole file as the key, so with one of those versions save the
+bare key instead:
+
+```shell
+(umask 077; jq -er '.api_key' org-key.json > org-key.txt.new) && mv org-key.txt.new org-key.txt
+```
+
 ### Admin Token Example
 
 ```terraform
@@ -140,9 +155,9 @@ By default, `apex_domain` is `atensecurity.com`.
 
 - `tenant_id` (String) Tenant slug used in GovAPI route scoping. If omitted, provider reads THOTH_TENANT_ID.
 - `admin_bearer_token` (String, Sensitive) Admin bearer token used for authenticated GovAPI requests.
-- `admin_bearer_token_file` (String) Path to a file containing the admin bearer token.
+- `admin_bearer_token_file` (String) Path to a file containing the admin bearer token: the bare token, or a JSON object with a `token` field.
 - `org_api_key` (String, Sensitive) Organization-scoped API key used for non-interactive CI/CD control-plane operations.
-- `org_api_key_file` (String) Path to a file containing the organization-scoped API key.
+- `org_api_key_file` (String) Path to a file containing the organization-scoped API key: the bare key, or the JSON that `thothctl api-keys create --json` prints (its `api_key` field is used).
 - `apex_domain` (String) Apex domain used to derive GovAPI host when api_base_url is omitted. Defaults to atensecurity.com.
 - `api_base_url` (String) GovAPI base URL override. When omitted, a trial or self-serve workspace (a 32-character workspace ID) uses https://api.atensecurity.com and a dedicated tenant derives https://grid.<tenant_id>.<apex_domain>.
 - `insecure_skip_tls_verify` (Boolean) Skip TLS certificate verification (development/testing only).
