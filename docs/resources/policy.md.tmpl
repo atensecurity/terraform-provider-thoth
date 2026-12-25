@@ -59,8 +59,9 @@ To see and resolve pending rules, outside Terraform:
 Plan changes to live rules for a time when a person can approve them straight afterwards, and
 check `status` after an apply.
 
-`enabled = false` turns a rule off. Turning it back on is allowed for content a different person
-approved.
+`enabled = false` turns a rule off. An API key cannot turn off a rule that is active, or turn a
+disabled rule back on (403): a signed-in admin does that, and content nobody approved is approved
+first.
 
 ## Hold an action after a sensitive read
 
