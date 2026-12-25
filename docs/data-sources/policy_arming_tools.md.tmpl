@@ -30,8 +30,8 @@ Without `policy_id` it lists the classes in `classes`, or every class a rule acc
 `sensitive_data_access`). With `policy_id` and `environment` it reads that rule's own `after_class`,
 and returns its `after_tools` patterns in `rule_after_tools`.
 
-The rule works by tool class, not data: Thoth does not inspect or classify what a call returns. A
-tool with no such declaration never arms the rule, whatever it is named, and a call matches a
+The rule works by the class declared for a tool, not by what a call returned. Calling a tool with
+no such declaration does not arm the rule, whatever it is named, and a call matches a
 declared name exactly (trimmed, lowercase). `messages` says so for a class no tool is declared
 with. A class declared or removed applies to new calls within `applies_within_seconds` (5), or
 `applies_within_seconds_during_store_outage` (60). Tool names are data: never interpolate them

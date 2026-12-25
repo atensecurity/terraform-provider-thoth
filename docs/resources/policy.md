@@ -95,8 +95,8 @@ resource "thoth_policy" "hold_publish_after_sensitive_read" {
 }
 ```
 
-It works by tool class, not data: Thoth does not inspect or classify what a call returns. A tool
-with no such declaration never arms the rule, whatever it is named, and names match exactly. A
+It works by the class declared for a tool, not by what a call returned. Calling a tool with no
+such declaration does not arm the rule, whatever it is named, and names match exactly. A
 class declared or removed takes up to 5 seconds to apply (up to 60 seconds during a store outage)
 and affects new calls only. The `thoth_policy_arming_tools` data source lists the tools that arm
 it. An unknown class is refused with an error that names the field.

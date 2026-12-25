@@ -8,7 +8,7 @@ All notable changes to `terraform-provider-thoth` are documented in this file.
 
 - `thoth_policy`: `rules_json` can carry `after_class` (today `sensitive_data_access`), so a tool rule applies only
   after the session made an allowed call to a tool the workspace declared with that class through
-  `thoth_tool_classification`. It works by tool class, not data. Needs a platform release that accepts `after_class`.
+  `thoth_tool_classification`. It works by the class declared for a tool. Needs a platform release that accepts `after_class`.
 - `thoth_policy_arming_tools` data source: which declared tools arm an `after_class` rule, and a plain message when none
   does.
 

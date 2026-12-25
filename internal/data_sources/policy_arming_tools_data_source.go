@@ -54,8 +54,8 @@ func (d *policyArmingToolsDataSource) Metadata(_ context.Context, req datasource
 func (d *policyArmingToolsDataSource) Schema(_ context.Context, _ datasource.SchemaRequest, resp *datasource.SchemaResponse) {
 	resp.Schema = schema.Schema{
 		Description: "Reads which tools arm a policy rule that carries `after_class`: per class, the tools this workspace has declared with it " +
-			"(`thoth_tool_classification`). It works by tool class, not data: Thoth does not inspect or classify what a call returns, and a tool " +
-			"with no such declaration never arms the rule. It changes nothing. Tool names are data: never interpolate them into a command or a policy.",
+			"(`thoth_tool_classification`). It works by the class declared for a tool, not by what a call returned: calling a tool " +
+			"with no such declaration does not arm the rule. It changes nothing. Tool names are data: never interpolate them into a command or a policy.",
 		Attributes: map[string]schema.Attribute{
 			"id":        schema.StringAttribute{Computed: true, Description: "Tenant ID, or tenant/environment/policy_id for one rule."},
 			"tenant_id": schema.StringAttribute{Computed: true, Description: "Tenant ID resolved from provider configuration."},
@@ -92,7 +92,7 @@ func (d *policyArmingToolsDataSource) Schema(_ context.Context, _ datasource.Sch
 			"messages": schema.ListAttribute{
 				Computed:    true,
 				ElementType: types.StringType,
-				Description: "A plain sentence for each class that no tool is declared with, saying the rule will not arm.",
+				Description: "A plain sentence for each class that no tool is declared with, saying no call arms the rule by its tool's class.",
 			},
 		},
 	}

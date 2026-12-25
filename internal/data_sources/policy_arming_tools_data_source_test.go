@@ -20,7 +20,7 @@ const sampleArmingTools = `{
   "classes": [{"class": "sensitive_data_access", "truncated": false,
     "tools": [{"tool_name": "ehr_lookup", "agent_id": "agent-a", "scope": "agent"}, {"tool_name": "metabase_query", "agent_id": "", "scope": "every agent"}]}],
   "rule": {"policy_id": "p1", "environment": "prod", "name": "Hold publish", "after_tools": ["metabase_*"], "after_class": ["sensitive_data_access"]},
-  "applies_within_seconds": 5, "applies_within_seconds_during_store_outage": 60, "how_it_works": "by tool class, not data"
+  "applies_within_seconds": 5, "applies_within_seconds_during_store_outage": 60, "how_it_works": "by the class declared for a tool"
 }`
 
 func armingSource(t *testing.T, body string, requests *[]string) *policyArmingToolsDataSource {
@@ -72,7 +72,7 @@ func TestPolicyArmingToolsReadsOneRule(t *testing.T) {
 
 func TestPolicyArmingToolsSaysWhenNothingArms(t *testing.T) {
 	var requests []string
-	body := `{"tenant_id":"tenant-a","classes":[{"class":"sensitive_data_access","tools":[],"truncated":false,"message":"no tool is declared as sensitive_data_access, so this rule will not arm."}],"applies_within_seconds":5,"applies_within_seconds_during_store_outage":60}`
+	body := `{"tenant_id":"tenant-a","classes":[{"class":"sensitive_data_access","tools":[],"truncated":false,"message":"no tool is declared as sensitive_data_access, so no call arms this rule by its tool's class."}],"applies_within_seconds":5,"applies_within_seconds_during_store_outage":60}`
 	config := policyArmingToolsDataModel{
 		Classes:     types.ListValueMust(types.StringType, []attr.Value{types.StringValue("sensitive_data_access")}),
 		PolicyID:    types.StringNull(),
@@ -85,7 +85,7 @@ func TestPolicyArmingToolsSaysWhenNothingArms(t *testing.T) {
 	if requests[0] != "GET /tenant-a/thoth/policies/arming-tools?class=sensitive_data_access" {
 		t.Fatalf("requests %v", requests)
 	}
-	if len(got.Tools.Elements()) != 0 || !strings.Contains(got.Messages.String(), "will not arm") || got.ID.ValueString() != "tenant-a" {
+	if len(got.Tools.Elements()) != 0 || !strings.Contains(got.Messages.String(), "no call arms this rule") || got.ID.ValueString() != "tenant-a" {
 		t.Fatalf("state %+v", got)
 	}
 }

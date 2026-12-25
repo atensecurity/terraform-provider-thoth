@@ -30,8 +30,8 @@ Without `policy_id` it lists the classes in `classes`, or every class a rule acc
 `sensitive_data_access`). With `policy_id` and `environment` it reads that rule's own `after_class`,
 and returns its `after_tools` patterns in `rule_after_tools`.
 
-The rule works by tool class, not data: Thoth does not inspect or classify what a call returns. A
-tool with no such declaration never arms the rule, whatever it is named, and a call matches a
+The rule works by the class declared for a tool, not by what a call returned. Calling a tool with
+no such declaration does not arm the rule, whatever it is named, and a call matches a
 declared name exactly (trimmed, lowercase). `messages` says so for a class no tool is declared
 with. A class declared or removed applies to new calls within `applies_within_seconds` (5), or
 `applies_within_seconds_during_store_outage` (60). Tool names are data: never interpolate them
@@ -51,7 +51,7 @@ into a command, a policy or a resource argument.
 - `applies_within_seconds` (Number) How long a class declared or removed can take to apply to new calls.
 - `applies_within_seconds_during_store_outage` (Number) The same bound while the classification store is unreachable.
 - `id` (String) Tenant ID, or tenant/environment/policy_id for one rule.
-- `messages` (List of String) A plain sentence for each class that no tool is declared with, saying the rule will not arm.
+- `messages` (List of String) A plain sentence for each class that no tool is declared with, saying no call arms the rule by its tool's class.
 - `rule_after_class` (List of String) With `policy_id`: the rule's `after_class`.
 - `rule_after_tools` (List of String) With `policy_id`: the rule's `after_tools` patterns.
 - `tenant_id` (String) Tenant ID resolved from provider configuration.
