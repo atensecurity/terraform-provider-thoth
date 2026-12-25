@@ -133,8 +133,8 @@ unclassified, with the declared classes added on top. MCP tools arrive as `mcp__
 with the server name from the developer's own client configuration, so pair the rule with
 `allowed_tools` or the agent's approved scope. When the declared classes cannot be read, a `block`
 or `review` rule matches (fails closed). A class declared or removed takes up to 5 seconds to
-apply. While a rule in force matches by a class, an API key cannot remove a declaration that carries it (a
-`terraform destroy` with a key is refused); a signed-in admin can. An unknown class is refused with an error
+apply. An API key cannot remove a tool declaration or drop a class from one (a `terraform destroy` with a
+key is refused); a signed-in admin can. An unknown class is refused with an error
 that names the field.
 
 Import with `environment/policy_id`:
