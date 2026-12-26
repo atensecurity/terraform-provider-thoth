@@ -55,10 +55,6 @@ provider "thoth" {
 resource "thoth_governance_settings" "this" {
   compliance_profile = "soc2"
   regulatory_regimes = ["soc2"]
-  shadow_low         = "allow"
-  shadow_medium      = "step_up"
-  shadow_high        = "block"
-  shadow_critical    = "block"
 }
 
 resource "thoth_webhook_settings" "webhook" {

@@ -63,6 +63,9 @@ type governanceSettingsModel struct {
 	UpdatedAt                    types.String `tfsdk:"updated_at"`
 }
 
+// shadowTiersRetired is what a plan says when a configuration still sets one of the four shadow_* attributes.
+const shadowTiersRetired = "Thoth uses its own built-in defaults for agents that are not registered. Remove shadow_low, shadow_medium, shadow_high and shadow_critical; no decision changes."
+
 func NewGovernanceSettingsResource() resource.Resource {
 	return &governanceSettingsResource{}
 }
@@ -79,10 +82,10 @@ func (r *governanceSettingsResource) Schema(_ context.Context, _ resource.Schema
 			"tenant_id":                            schema.StringAttribute{Computed: true, Description: "Tenant ID resolved from provider configuration."},
 			"compliance_profile":                   schema.StringAttribute{Optional: true, Description: "Compliance profile (soc2, healthcare, financial, public_sector, privacy, ai_governance)."},
 			"regulatory_regimes":                   schema.ListAttribute{Optional: true, ElementType: types.StringType, Description: "Explicit regulatory regimes for onboarding baseline auto-pack loading (for example: soc2, hipaa, gdpr, fedramp, sec_cftc). Legacy packs only; defaults to SOC2 when unset. Does not activate executable compliance."},
-			"shadow_low":                           schema.StringAttribute{Optional: true, Description: "Default action for low risk events."},
-			"shadow_medium":                        schema.StringAttribute{Optional: true, Description: "Default action for medium risk events."},
-			"shadow_high":                          schema.StringAttribute{Optional: true, Description: "Default action for high risk events."},
-			"shadow_critical":                      schema.StringAttribute{Optional: true, Description: "Default action for critical risk events."},
+			"shadow_low":                           schema.StringAttribute{Optional: true, Description: "Has no effect. " + shadowTiersRetired, DeprecationMessage: shadowTiersRetired},
+			"shadow_medium":                        schema.StringAttribute{Optional: true, Description: "Has no effect. " + shadowTiersRetired, DeprecationMessage: shadowTiersRetired},
+			"shadow_high":                          schema.StringAttribute{Optional: true, Description: "Has no effect. " + shadowTiersRetired, DeprecationMessage: shadowTiersRetired},
+			"shadow_critical":                      schema.StringAttribute{Optional: true, Description: "Has no effect. " + shadowTiersRetired, DeprecationMessage: shadowTiersRetired},
 			"tool_risk_overrides":                  schema.MapAttribute{Optional: true, ElementType: types.StringType, Description: "Tool-specific risk tier overrides."},
 			"secret_broker_enabled":                schema.BoolAttribute{Optional: true, Description: "Enable secret broker policy enforcement."},
 			"secret_broker_provider":               schema.StringAttribute{Optional: true, Computed: true, Description: "Secret broker provider slug."},

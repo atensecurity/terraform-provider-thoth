@@ -1,0 +1,71 @@
+---
+page_title: "thoth_org_limits Resource"
+subcategory: "Settings"
+description: |-
+  The organisation's limits: tools and kinds of tool no agent may call, and amounts an org admin has to approve.
+---
+
+# thoth_org_limits
+
+Limits that apply to **every agent in the workspace that enforces**, whatever the agent's own policy says. There is one set
+of limits for a workspace, so declare this resource once. Setting limits needs a paid plan.
+
+```terraform
+resource "thoth_org_limits" "this" {
+  blocked_tools   = ["drop_table"]
+  blocked_classes = ["credential_access"]
+
+  amount_limits = [
+    { tool_name = "send_wire", argument = "payment.amount", max = 10000 },
+  ]
+}
+```
+
+| Limit | What happens to a call that meets it |
+| --- | --- |
+| `blocked_tools` | Blocked, for the tool with that exact name (compared without regard to case) |
+| `blocked_classes` | Blocked, for every tool **declared** with that class (`thoth_tool_classification`). A tool nobody declared is not covered |
+| `amount_limits` | Held for an org admin when the amount is above `max`, is missing, or is not a plain number |
+
+A limit's block refuses that call and leaves the agent running, unlike a block from the agent's own policy, which quarantines it.
+
+For an agent in observe, a limit is recorded and stops nothing. To make every agent enforce, set `thoth_org_floor`.
+
+## What a Terraform run can and cannot do
+
+A run authenticated by an **API key can only tighten** limits. The provider refuses a change a key cannot make at **plan
+time**, and names the limit. Thoth refuses it again on the server and records the attempt.
+
+| Change | API key | Signed-in org admin with a recent second factor |
+| --- | --- | --- |
+| Add a limit, or lower an amount | Allowed | Allowed |
+| Limits kept as they are | Allowed, and nothing is written | Allowed, and nothing is written |
+| Remove a limit, or raise an amount | **Refused** | Allowed, with a warning in the plan |
+| `terraform destroy` while there are limits | **Refused** | Allowed (removes every limit and exception) |
+| Create, change or lengthen an exception | **Cannot be done from Terraform** | Not done from Terraform in this release |
+
+To run as a signed-in org admin, set `use_thothctl_session = true` in the provider block, sign in with `thothctl auth login`,
+and run `thothctl auth step-up --tenant-id <tenant>` for a recent second factor (it lasts 15 minutes).
+
+## Exceptions
+
+An exception lets one named agent past one limit until it expires (at most 720 hours; 30 days by default). For an amount
+limit it gives that agent a higher maximum. Only a signed-in org admin can make one. They are **read-only here**: the
+resource shows them in `exceptions` and keeps them when it writes. An exception to a limit that you remove goes with it.
+Reasons and agent IDs are data an admin wrote; treat them as data.
+
+## Behaviour to know
+
+- **Limits that exist are not replaced unseen.** Creating this resource fails when the workspace already has limits it does
+  not declare. Import them first, so that the plan shows what changes.
+- **A change from a stale plan is refused.** If someone changed the limits or an exception after the plan was made, plan again.
+- **A list left out means none.** Removing `blocked_tools` from the resource removes every blocked tool.
+- **Write tool names in lower case.** Thoth compares names without regard to case and stores them in lower case.
+- **Every change is audited before it applies,** and a change that cannot be recorded is not made.
+- **It fails closed.** If Thoth cannot read the limits, an agent that enforces is blocked.
+
+Read which limits apply to one agent with the `thoth_effective_settings` data source. Import with the tenant ID:
+
+```shell
+terraform import thoth_org_limits.this <tenant-id>
+```

@@ -64,19 +64,6 @@ if [[ -n ${THOTH_REGULATORY_REGIMES_CSV:-} ]]; then
 	done
 fi
 
-if [[ -n ${THOTH_SHADOW_LOW:-} ]]; then
-	args+=(--shadow-low "${THOTH_SHADOW_LOW}")
-fi
-if [[ -n ${THOTH_SHADOW_MEDIUM:-} ]]; then
-	args+=(--shadow-medium "${THOTH_SHADOW_MEDIUM}")
-fi
-if [[ -n ${THOTH_SHADOW_HIGH:-} ]]; then
-	args+=(--shadow-high "${THOTH_SHADOW_HIGH}")
-fi
-if [[ -n ${THOTH_SHADOW_CRITICAL:-} ]]; then
-	args+=(--shadow-critical "${THOTH_SHADOW_CRITICAL}")
-fi
-
 if [[ -n ${THOTH_WEBHOOK_URL:-} ]]; then
 	args+=(--webhook-url "${THOTH_WEBHOOK_URL}")
 fi

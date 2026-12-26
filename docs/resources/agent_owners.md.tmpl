@@ -1,0 +1,42 @@
+---
+page_title: "thoth_agent_owners Resource"
+subcategory: "People"
+description: |-
+  The people who own one agent: they see it, may quarantine it, and never approve its held actions.
+---
+
+# thoth_agent_owners
+
+```terraform
+resource "thoth_agent_owners" "billing" {
+  agent_id = thoth_agent.billing.agent_id
+  user_ids = ["user_01HABCDEF", "user_01HGHIJKL"]
+}
+```
+
+| An owner | |
+| --- | --- |
+| Sees the agent | Its decisions and settings, as the person who registered it does |
+| May quarantine it | Signed in, with a recent second factor. Only an admin lifts a quarantine |
+| Never approves or declines its held actions | Even when they are also an approver, unless the workspace turned on `held_action_self_approval` |
+
+An owner has no other rights over the agent. If every approver of a workspace is an owner of an agent, nobody can approve that
+agent's held actions, so keep at least one approver who isn't.
+
+This resource needs the Enterprise plan. To run as a signed-in org admin, set `use_thothctl_session = true` in the provider
+block, sign in with `thothctl auth login`, and run `thothctl auth step-up --tenant-id <tenant>` for a recent second factor.
+
+## Behaviour to know
+
+- **`user_ids` is the whole list.** Each must be a WorkOS user ID of a verified, active member of your organization. Someone
+  left out stops being an owner.
+- **Owners that exist are not removed unseen.** Creating this resource fails when the agent has an owner it does not name.
+  Import it first, so that the plan shows who leaves.
+- **A change from a stale plan is refused.** If someone changed the owners after the plan was made, plan again.
+- **`owner_email` on `thoth_agent` is a contact, not an owner.** It gives that person no rights here.
+
+Import with the agent ID:
+
+```shell
+terraform import thoth_agent_owners.billing <agent-id>
+```

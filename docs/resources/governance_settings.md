@@ -142,10 +142,10 @@ default (refuse when the broker is on). The proxy ignores a workspace `false`; o
 - `secret_broker_fail_on_missing_secret` (Boolean) Fail governed calls when a referenced secret is unavailable. Leave it unset for the proxy default, which refuses the call when the broker is on. A false here is stored, but the proxy ignores a workspace false: only THOTH_SECRET_BROKER_FAIL_ON_MISSING_SECRET=false on the machine turns fail-closed off.
 - `secret_broker_provider` (String) Secret broker provider slug.
 - `secret_broker_strict_endpoint_mode` (Boolean) Require endpoint registration for secret resolution.
-- `shadow_critical` (String) Default action for critical risk events.
-- `shadow_high` (String) Default action for high risk events.
-- `shadow_low` (String) Default action for low risk events.
-- `shadow_medium` (String) Default action for medium risk events.
+- `shadow_critical` (String, Deprecated) Has no effect. Thoth uses its own built-in defaults for agents that are not registered. Remove shadow_low, shadow_medium, shadow_high and shadow_critical; no decision changes.
+- `shadow_high` (String, Deprecated) Has no effect. Thoth uses its own built-in defaults for agents that are not registered. Remove shadow_low, shadow_medium, shadow_high and shadow_critical; no decision changes.
+- `shadow_low` (String, Deprecated) Has no effect. Thoth uses its own built-in defaults for agents that are not registered. Remove shadow_low, shadow_medium, shadow_high and shadow_critical; no decision changes.
+- `shadow_medium` (String, Deprecated) Has no effect. Thoth uses its own built-in defaults for agents that are not registered. Remove shadow_low, shadow_medium, shadow_high and shadow_critical; no decision changes.
 - `tool_risk_overrides` (Map of String) Tool-specific risk tier overrides.
 
 ### Read-Only

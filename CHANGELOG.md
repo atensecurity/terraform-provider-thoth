@@ -4,6 +4,30 @@ All notable changes to `terraform-provider-thoth` are documented in this file.
 
 ## Unreleased
 
+## 0.1.31 - 2026-12-26
+
+Upgrade with platform v0.6.63 or later, which `thoth_agent_owners` and `thoth_org_limits` need; an older platform answers
+them with a not-found error.
+
+### Added
+
+- `thoth_agent_owners`: the people who own one agent. An owner sees the agent, may quarantine it, and never approves its held
+  actions. A signed-in org admin with a recent second factor chooses them; an API key is refused. Needs the Enterprise plan.
+- `thoth_org_limits`: the organisation's limits, which apply to every agent that enforces: tools no agent may call, declared
+  kinds of tool no agent may call, and the largest amount a call may carry before an org admin has to approve it. A run with
+  an organisation API key can add a limit or lower an amount; removing or raising one is refused when planning, and needs a
+  signed-in org admin with a recent second factor. Exceptions are read-only. Setting limits needs a paid plan.
+- `thoth_org_limits` data source: the limits and the exceptions to them.
+- `thoth_effective_settings`: `org_limits` lists the limits as they apply to the agent, its exceptions included.
+- `thoth_scoped_exceptions` data source: what approvals let agents do again without asking, with the tool, the
+  arguments and when each ends. Read-only: an admin makes one while approving a held action. Needs platform v0.6.62.
+
+### Deprecated
+
+- `thoth_governance_settings`: `shadow_low`, `shadow_medium`, `shadow_high` and `shadow_critical` have no effect, and a
+  plan now warns when one is set. Thoth uses its own built-in defaults for agents that are not registered. Removing the
+  four attributes changes no decision.
+
 ## 0.1.30 - 2026-12-25
 
 Upgrade with platform v0.6.60, which accepts `after_class` and `action_classes` in a policy rule.

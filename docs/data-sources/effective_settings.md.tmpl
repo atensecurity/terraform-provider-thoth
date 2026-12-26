@@ -27,5 +27,9 @@ the value. `reason` says why: `org_floor`, `below_org_floor`, `org_exception`, `
 resolves to `enforce` with the reason `below_org_floor`, unless a live exception names it (`org_exception`, with the
 exception's ID). An agent that is not registered in the workspace is an error.
 
+`org_limits` lists the organisation's limits (`thoth_org_limits`) as they apply to this agent. `effect` is `block` or `hold`,
+or `none` while an exception lets the agent past the limit. `applied` is false for an agent in observe, where a limit is
+recorded and stops nothing.
+
 The agent list can still show the mode stored for an agent that a floor now overrides; this data source shows the mode it
 actually runs in.

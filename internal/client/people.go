@@ -164,3 +164,22 @@ func (c *Client) SetTenantApprovers(ctx context.Context, revision int64, userIDs
 	err := c.doJSON(ctx, http.MethodPut, c.tenantPath("settings/approvers"), nil, map[string]any{"revision": revision, "user_ids": userIDs}, &out, false)
 	return out, err
 }
+
+// AgentOwners is who an org admin named as the owners of one agent: owners (user_id, email, assigned_by, assigned_at) and
+// revision. It answers 404 for an agent the workspace doesn't have.
+func (c *Client) AgentOwners(ctx context.Context, agentID string) (map[string]any, error) {
+	out := map[string]any{}
+	err := c.doJSON(ctx, http.MethodGet, c.tenantPath("agents/"+url.PathEscape(agentID)+"/owners"), nil, nil, &out, true)
+	return out, err
+}
+
+// SetAgentOwners replaces the whole list. revision is the value last read; the server answers 409 when someone saved in
+// between. It returns the saved list.
+func (c *Client) SetAgentOwners(ctx context.Context, agentID string, revision int64, userIDs []string) (map[string]any, error) {
+	if userIDs == nil {
+		userIDs = []string{}
+	}
+	out := map[string]any{}
+	err := c.doJSON(ctx, http.MethodPut, c.tenantPath("agents/"+url.PathEscape(agentID)+"/owners"), nil, map[string]any{"revision": revision, "user_ids": userIDs}, &out, false)
+	return out, err
+}

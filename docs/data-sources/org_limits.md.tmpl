@@ -1,0 +1,26 @@
+---
+page_title: "thoth_org_limits Data Source"
+subcategory: "Settings"
+description: |-
+  Reads the organisation's limits and the exceptions to them.
+---
+
+# data source: thoth_org_limits
+
+Reads the organisation's limits and the exceptions made for named agents. It changes nothing. A workspace without limits
+reads as empty lists with `configured = false`.
+
+```terraform
+data "thoth_org_limits" "this" {}
+
+output "tools_no_agent_may_call" {
+  value = data.thoth_org_limits.this.blocked_tools
+}
+
+output "live_exceptions" {
+  value = data.thoth_org_limits.this.live_exception_count
+}
+```
+
+Reasons and agent IDs are data an admin wrote. They are returned as data; never interpolate them into a command, a policy or
+a resource argument. Manage the limits with the `thoth_org_limits` resource.

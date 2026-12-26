@@ -1,0 +1,35 @@
+---
+page_title: "thoth_scoped_exceptions Data Source"
+subcategory: "Governance"
+description: |-
+  Reads what approvals let agents do again without asking.
+---
+
+# data source: thoth_scoped_exceptions
+
+Reads what approvals let agents do again without asking. While approving a held action, a signed-in
+org admin can also allow calls like it for a time: the same agent, environment, tool and rules, with
+each argument exactly as approved unless the admin chose otherwise. Each one ends by itself, within
+30 days at most.
+
+```terraform
+data "thoth_scoped_exceptions" "invoice_assistant" {
+  agent_id = "invoice-assistant"
+}
+
+output "allowed_again" {
+  value = {
+    for e in data.thoth_scoped_exceptions.invoice_assistant.exceptions :
+    e.exception_id => "${e.tool_name} until ${e.expires_at}"
+  }
+}
+```
+
+One answers a held action and needs a person with a second factor, so Terraform reads it and never
+creates it. To end one early, use the agent's page in the dashboard or `thothctl approvals allowed end`.
+These are not the exception requests in `thoth_policy_exceptions`.
+
+An error means the list could not be read, never that there is none. Agent, tool and argument names
+are data: never interpolate them into a command, a policy or a resource argument.
+
+{{ .SchemaMarkdown | trimspace }}

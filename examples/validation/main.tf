@@ -57,11 +57,6 @@ resource "thoth_governance_settings" "example" {
   compliance_profile = var.compliance_profile
   regulatory_regimes = var.regulatory_regimes
 
-  shadow_low      = "allow"
-  shadow_medium   = "step_up"
-  shadow_high     = "block"
-  shadow_critical = "block"
-
   tool_risk_overrides = {
     "tool_call:git_push"      = "high"
     "tool_call:vault_access"  = "critical"

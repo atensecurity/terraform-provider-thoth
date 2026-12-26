@@ -3,12 +3,12 @@
 page_title: "thoth_effective_settings Data Source - thoth"
 subcategory: ""
 description: |-
-  What the layered controls resolve to for one registered agent: the value of each layered setting, which layer decided it (org, agent or product_default), whether the agent layer may change it, and why. Today the one layered setting is enforcement_mode, decided by the organisation enforcement floor (thoth_org_floor). It reads what the server resolves and changes nothing; it is the same answer the enforcer acts on.
+  What the layered controls resolve to for one registered agent: the value of each layered setting, which layer decided it (org, agent or product_default), whether the agent layer may change it, and why. Today the one layered setting is enforcement_mode, decided by the organisation enforcement floor (thoth_org_floor). It also lists the organisation's limits (thoth_org_limits) as they apply to the agent. It reads what the server resolves and changes nothing; it is the same answer the enforcer acts on.
 ---
 
 # thoth_effective_settings (Data Source)
 
-What the layered controls resolve to for one registered agent: the value of each layered setting, which layer decided it (`org`, `agent` or `product_default`), whether the agent layer may change it, and why. Today the one layered setting is `enforcement_mode`, decided by the organisation enforcement floor (`thoth_org_floor`). It reads what the server resolves and changes nothing; it is the same answer the enforcer acts on.
+What the layered controls resolve to for one registered agent: the value of each layered setting, which layer decided it (`org`, `agent` or `product_default`), whether the agent layer may change it, and why. Today the one layered setting is `enforcement_mode`, decided by the organisation enforcement floor (`thoth_org_floor`). It also lists the organisation's limits (`thoth_org_limits`) as they apply to the agent. It reads what the server resolves and changes nothing; it is the same answer the enforcer acts on.
 
 Reads what the layered controls resolve to for one registered agent: the value of each layered setting, which layer
 decided it, whether the agent layer may change it, and why. It is the answer the enforcer acts on, and it changes nothing.
@@ -30,6 +30,10 @@ the value. `reason` says why: `org_floor`, `below_org_floor`, `org_exception`, `
 resolves to `enforce` with the reason `below_org_floor`, unless a live exception names it (`org_exception`, with the
 exception's ID). An agent that is not registered in the workspace is an error.
 
+`org_limits` lists the organisation's limits (`thoth_org_limits`) as they apply to this agent. `effect` is `block` or `hold`,
+or `none` while an exception lets the agent past the limit. `applied` is false for an agent in observe, where a limit is
+recorded and stops nothing.
+
 The agent list can still show the mode stored for an agent that a floor now overrides; this data source shows the mode it
 actually runs in.
 
@@ -43,7 +47,30 @@ actually runs in.
 ### Read-Only
 
 - `id` (String) The agent ID.
+- `org_limits` (Attributes) The organisation's limits as they apply to this agent. Null when the platform is too old to have them. (see [below for nested schema](#nestedatt--org_limits))
 - `settings` (Attributes Map) The resolved settings, keyed by setting name (today `enforcement_mode`). (see [below for nested schema](#nestedatt--settings))
+
+<a id="nestedatt--org_limits"></a>
+### Nested Schema for `org_limits`
+
+Read-Only:
+
+- `applied` (Boolean) False for an agent in observe: a limit is recorded there and stops nothing.
+- `limits` (Attributes List) One entry for each limit. (see [below for nested schema](#nestedatt--org_limits--limits))
+- `readable` (Boolean) False when Thoth could not read the limits: an agent that enforces is then blocked.
+
+<a id="nestedatt--org_limits--limits"></a>
+### Nested Schema for `org_limits.limits`
+
+Read-Only:
+
+- `effect` (String) `block`, `hold`, or `none` while an exception lets this agent past it.
+- `exception_expires_at` (String) When that exception stops applying (empty when none does).
+- `exception_id` (String) The exception that applies to this agent (empty when none does).
+- `limit` (String) The limit: `tool:NAME`, `class:NAME` or `amount:TOOL:ARGUMENT`.
+- `max` (Number) For an amount limit, the amount this agent may reach before a call is held, its exception included.
+
+
 
 <a id="nestedatt--settings"></a>
 ### Nested Schema for `settings`
