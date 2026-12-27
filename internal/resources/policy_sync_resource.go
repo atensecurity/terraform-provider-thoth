@@ -58,7 +58,7 @@ func (r *policySyncResource) Schema(_ context.Context, _ resource.SchemaRequest,
 	resp.Schema = schema.Schema{
 		Description: "Triggers Thoth policy sync and tracks sync status.",
 		Attributes: map[string]schema.Attribute{
-			"id":                  schema.StringAttribute{Computed: true, Description: "Synthetic sync execution ID.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
+			"id":                  schema.StringAttribute{Computed: true, Description: "Synthetic sync execution ID."},
 			"tenant_id":           schema.StringAttribute{Computed: true, Description: "Tenant ID from provider configuration."},
 			"trigger":             schema.StringAttribute{Optional: true, Description: "Change this value to force a sync run.", PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
 			"wait_for_completion": schema.BoolAttribute{Optional: true, Description: "Poll status until terminal state."},

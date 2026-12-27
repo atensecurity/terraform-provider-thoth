@@ -76,6 +76,7 @@ func (r *policyBundleResource) Schema(_ context.Context, _ resource.SchemaReques
 			},
 			"description": schema.StringAttribute{
 				Optional:    true,
+				Computed:    true,
 				Description: "Optional policy bundle description.",
 			},
 			"framework": schema.StringAttribute{
@@ -92,22 +93,27 @@ func (r *policyBundleResource) Schema(_ context.Context, _ resource.SchemaReques
 			},
 			"source_uri": schema.StringAttribute{
 				Optional:    true,
+				Computed:    true,
 				Description: "Unified policy source URI (file:// or s3://). Set this or raw_policy.",
 			},
 			"s3_uri": schema.StringAttribute{
 				Optional:    true,
+				Computed:    true,
 				Description: "Legacy S3 source URI (for example: s3://bucket/path/policy.rego). Set this or raw_policy. Prefer source_uri.",
 			},
 			"s3_version_id": schema.StringAttribute{
 				Optional:    true,
+				Computed:    true,
 				Description: "Optional S3 object version ID to pin deterministic policy enforcement.",
 			},
 			"expected_hash": schema.StringAttribute{
 				Optional:    true,
+				Computed:    true,
 				Description: "Optional expected SHA-256 hash (hex or sha256:<hex>) to enforce policy integrity.",
 			},
 			"assignments": schema.SetAttribute{
 				Optional:    true,
+				Computed:    true,
 				ElementType: types.StringType,
 				Description: "Assignment targets (for example: all, agent:security-analyst-agent, coding-agent). Defaults to all.",
 				PlanModifiers: []planmodifier.Set{
@@ -116,6 +122,7 @@ func (r *policyBundleResource) Schema(_ context.Context, _ resource.SchemaReques
 			},
 			"status": schema.StringAttribute{
 				Optional:    true,
+				Computed:    true,
 				Description: "Bundle lifecycle status: active, staged, paused, or disabled (alias of paused).",
 				Validators: []validator.String{
 					stringvalidator.OneOf("active", "staged", "paused", "disabled"),
@@ -123,6 +130,7 @@ func (r *policyBundleResource) Schema(_ context.Context, _ resource.SchemaReques
 			},
 			"enforcement_mode": schema.StringAttribute{
 				Optional:    true,
+				Computed:    true,
 				Description: "Customer-facing policy mode: enforce or observe. Defaults to enforce.",
 				Validators: []validator.String{
 					stringvalidator.OneOf("enforce", "observe"),
@@ -265,9 +273,10 @@ func (r *policyBundleResource) createBundleFromPlan(
 	plan policyBundleResourceModel,
 ) (policyBundleResourceModel, error) {
 	assignments := []string{}
-	diags := plan.Assignments.ElementsAs(ctx, &assignments, false)
-	if diags.HasError() {
-		return policyBundleResourceModel{}, fmt.Errorf("invalid assignments set")
+	if !plan.Assignments.IsUnknown() {
+		if diags := plan.Assignments.ElementsAs(ctx, &assignments, false); diags.HasError() {
+			return policyBundleResourceModel{}, fmt.Errorf("invalid assignments set")
+		}
 	}
 	framework := canonicalizePolicyBundleFramework(plan.Framework.ValueString())
 	if framework == "" {
@@ -323,11 +332,14 @@ func (r *policyBundleResource) createBundleFromPlan(
 	if status == "" {
 		status = "active"
 	}
-	if mode == "" {
+	payload["status"] = status
+	// A paused bundle has no mode: observe means staged, and Thoth refuses the two together.
+	if mode == "" && status != "paused" {
 		mode = modeForPolicyBundleStatus(status)
 	}
-	payload["status"] = status
-	payload["enforcement_mode"] = mode
+	if mode != "" {
+		payload["enforcement_mode"] = mode
+	}
 
 	row, err := r.client.CreatePolicyBundle(ctx, payload, nil)
 	if err != nil {
@@ -413,7 +425,11 @@ func flattenPolicyBundle(
 	next.TenantID = types.StringValue(tenantID)
 	next.Name = nullableString(row, "name")
 	next.Description = nullableString(row, "description")
-	next.Framework = nullableString(row, "framework")
+	// "cedar" and "CEDAR" are one framework, and "disabled" is "paused": the spelling in the configuration stays, as
+	// Terraform refuses a different one after the apply.
+	if framework := tfhelpers.GetString(row, "framework"); canonicalizePolicyBundleFramework(framework) != canonicalizePolicyBundleFramework(current.Framework.ValueString()) {
+		next.Framework = nullableString(row, "framework")
+	}
 	// Keep sensitive raw_policy material out of read paths when omitted by API.
 	rawPolicy := tfhelpers.GetString(row, "raw_policy")
 	if strings.TrimSpace(rawPolicy) != "" && (next.RawPolicy.IsNull() || next.RawPolicy.IsUnknown()) {
@@ -427,7 +443,9 @@ func flattenPolicyBundle(
 	if rawStatus == "" {
 		rawStatus = "active"
 	}
-	next.Status = types.StringValue(canonicalizePolicyBundleStatus(rawStatus))
+	if status := canonicalizePolicyBundleStatus(rawStatus); current.Status.ValueString() == "" || status != canonicalizePolicyBundleStatus(current.Status.ValueString()) {
+		next.Status = types.StringValue(status)
+	}
 	rawMode := strings.TrimSpace(tfhelpers.GetString(row, "enforcement_mode"))
 	if canonicalizePolicyBundleMode(rawMode) == "" {
 		rawMode = modeForPolicyBundleStatus(rawStatus)

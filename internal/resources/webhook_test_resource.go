@@ -47,7 +47,7 @@ func (r *webhookTestResource) Schema(_ context.Context, _ resource.SchemaRequest
 	resp.Schema = schema.Schema{
 		Description: "Triggers Thoth webhook test delivery for tenant settings.",
 		Attributes: map[string]schema.Attribute{
-			"id":          schema.StringAttribute{Computed: true, Description: "Synthetic test execution ID.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
+			"id":          schema.StringAttribute{Computed: true, Description: "Synthetic test execution ID."},
 			"tenant_id":   schema.StringAttribute{Computed: true, Description: "Tenant ID from provider configuration."},
 			"trigger":     schema.StringAttribute{Optional: true, Description: "Change this value to force a re-test.", PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
 			"status":      schema.StringAttribute{Computed: true, Description: "Webhook test status (delivered or failed)."},

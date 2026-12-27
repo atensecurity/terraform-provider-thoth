@@ -57,10 +57,10 @@ func (r *browserEnrollmentResource) Schema(_ context.Context, _ resource.SchemaR
 			"provider_name":   schema.StringAttribute{Required: true, Description: "Browser provider slug.", PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
 			"user_id":         schema.StringAttribute{Required: true, Description: "User identifier for enrollment."},
 			"device_id":       schema.StringAttribute{Required: true, Description: "Device identifier for enrollment."},
-			"browser_profile": schema.StringAttribute{Optional: true, Description: "Browser profile identifier."},
-			"status":          schema.StringAttribute{Optional: true, Description: "Enrollment status (active, pending, disabled)."},
-			"metadata_json":   schema.StringAttribute{Optional: true, Description: "Metadata JSON object."},
-			"last_seen_at":    schema.StringAttribute{Optional: true, Description: "Last-seen timestamp (RFC3339)."},
+			"browser_profile": schema.StringAttribute{Optional: true, Computed: true, Description: "Browser profile identifier."},
+			"status":          schema.StringAttribute{Optional: true, Computed: true, Description: "Enrollment status (active, pending, disabled)."},
+			"metadata_json":   schema.StringAttribute{Optional: true, Computed: true, Description: "Metadata JSON object."},
+			"last_seen_at":    schema.StringAttribute{Optional: true, Computed: true, Description: "Last-seen timestamp (RFC3339)."},
 			"created_at":      schema.StringAttribute{Computed: true, Description: "Creation timestamp."},
 			"updated_at":      schema.StringAttribute{Computed: true, Description: "Update timestamp."},
 		},
@@ -236,6 +236,7 @@ func flattenBrowserEnrollment(row map[string]any, current browserEnrollmentModel
 	next.DeviceID = nullableString(row, "device_id")
 	next.BrowserProfile = nullableString(row, "browser_profile")
 	next.Status = nullableString(row, "status")
+	next.MetadataJSON = types.StringNull()
 	if raw := row["metadata"]; raw != nil {
 		next.MetadataJSON = types.StringValue(tfhelpers.ToJSONString(raw))
 	}

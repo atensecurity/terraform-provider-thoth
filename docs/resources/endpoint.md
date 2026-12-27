@@ -22,7 +22,7 @@ Registers and manages a Thoth endpoint record for a tenant.
 
 ### Optional
 
-- `agent_ids` (List of String) Agent IDs associated with this endpoint.
+- `agent_ids` (List of String) Agent IDs associated with this endpoint. An API key can keep or remove agents but not add one: a signed-in org admin adds them, with use_thothctl_session on the provider after thothctl auth login.
 - `department` (String) Department label for this endpoint.
 - `employee_email` (String) Employee email tied to this endpoint.
 - `employee_name` (String) Employee display name tied to this endpoint.

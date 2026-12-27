@@ -63,11 +63,12 @@ func (r *decisionFieldBackfillResource) Schema(_ context.Context, _ resource.Sch
 	resp.Schema = schema.Schema{
 		Description: "Backfills normalized decision evidence fields for behavioral events.",
 		Attributes: map[string]schema.Attribute{
-			"id":        schema.StringAttribute{Computed: true, Description: "Synthetic execution ID.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
+			"id":        schema.StringAttribute{Computed: true, Description: "Synthetic execution ID."},
 			"tenant_id": schema.StringAttribute{Computed: true, Description: "Tenant ID from provider configuration."},
 			"trigger":   schema.StringAttribute{Optional: true, Description: "Change this value to force a re-run.", PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
 			"limit": schema.Int64Attribute{
 				Optional:    true,
+				Computed:    true,
 				Description: "Maximum number of candidate rows to evaluate (1-5000).",
 				Validators: []validator.Int64{
 					int64validator.Between(1, 5000),
@@ -75,13 +76,14 @@ func (r *decisionFieldBackfillResource) Schema(_ context.Context, _ resource.Sch
 			},
 			"window_hours": schema.Int64Attribute{
 				Optional:    true,
+				Computed:    true,
 				Description: "Trailing lookback window in hours (1-2880).",
 				Validators: []validator.Int64{
 					int64validator.Between(1, 24*120),
 				},
 			},
-			"include_blocked_events": schema.BoolAttribute{Optional: true, Description: "Include blocked events in candidate selection."},
-			"dry_run":                schema.BoolAttribute{Optional: true, Description: "Preview candidate patches without persisting updates."},
+			"include_blocked_events": schema.BoolAttribute{Optional: true, Computed: true, Description: "Include blocked events in candidate selection."},
+			"dry_run":                schema.BoolAttribute{Optional: true, Computed: true, Description: "Preview candidate patches without persisting updates."},
 			"examined":               schema.Int64Attribute{Computed: true, Description: "Rows scanned by the backfill operation."},
 			"candidates":             schema.Int64Attribute{Computed: true, Description: "Rows eligible for decision-field patching."},
 			"updated":                schema.Int64Attribute{Computed: true, Description: "Rows updated when dry_run=false."},

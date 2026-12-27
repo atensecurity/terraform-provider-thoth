@@ -79,30 +79,30 @@ func (r *endpointResource) Schema(_ context.Context, _ resource.SchemaRequest, r
 			},
 			"tenant_id":      schema.StringAttribute{Computed: true, Description: "Tenant ID from provider configuration."},
 			"hostname":       schema.StringAttribute{Required: true, Description: "Endpoint hostname."},
-			"employee_name":  schema.StringAttribute{Optional: true, Description: "Employee display name tied to this endpoint."},
-			"employee_email": schema.StringAttribute{Optional: true, Description: "Employee email tied to this endpoint."},
-			"department":     schema.StringAttribute{Optional: true, Description: "Department label for this endpoint."},
-			"os":             schema.StringAttribute{Optional: true, Description: "Operating system (macos, windows, linux)."},
-			"os_version":     schema.StringAttribute{Optional: true, Description: "Operating system version."},
-			"enrollment":     schema.StringAttribute{Optional: true, Description: "Enrollment source (jamf, intune, manual, unmanaged)."},
+			"employee_name":  schema.StringAttribute{Optional: true, Computed: true, Description: "Employee display name tied to this endpoint."},
+			"employee_email": schema.StringAttribute{Optional: true, Computed: true, Description: "Employee email tied to this endpoint."},
+			"department":     schema.StringAttribute{Optional: true, Computed: true, Description: "Department label for this endpoint."},
+			"os":             schema.StringAttribute{Optional: true, Computed: true, Description: "Operating system (macos, windows, linux)."},
+			"os_version":     schema.StringAttribute{Optional: true, Computed: true, Description: "Operating system version."},
+			"enrollment":     schema.StringAttribute{Optional: true, Computed: true, Description: "Enrollment source (jamf, intune, manual, unmanaged)."},
 			"status":         schema.StringAttribute{Optional: true, Computed: true, Description: "Endpoint status."},
 			"enforcement_mode": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
 				Description: "Enforcement mode (enforce, shadow, off).",
 			},
-			"environment":   schema.StringAttribute{Optional: true, Description: "Environment (dev, staging, prod)."},
-			"proxy_version": schema.StringAttribute{Optional: true, Description: "Reported proxy version."},
+			"environment":   schema.StringAttribute{Optional: true, Computed: true, Description: "Environment (dev, staging, prod)."},
+			"proxy_version": schema.StringAttribute{Optional: true, Computed: true, Description: "Reported proxy version."},
 			"agent_ids": schema.ListAttribute{
 				Optional:    true,
 				ElementType: types.StringType,
-				Description: "Agent IDs associated with this endpoint.",
+				Description: "Agent IDs associated with this endpoint. An API key can keep or remove agents but not add one: a signed-in org admin adds them, with use_thothctl_session on the provider after thothctl auth login.",
 			},
-			"risk_score":       schema.Float64Attribute{Optional: true, Description: "Risk score for this endpoint."},
-			"violations_today": schema.Int64Attribute{Optional: true, Description: "Violations seen today."},
-			"sessions_today":   schema.Int64Attribute{Optional: true, Description: "Sessions seen today."},
-			"fleet_id":         schema.StringAttribute{Optional: true, Description: "Fleet ID associated with this endpoint."},
-			"provider_name":    schema.StringAttribute{Optional: true, Description: "Provider hint for endpoint provenance."},
+			"risk_score":       schema.Float64Attribute{Optional: true, Computed: true, Description: "Risk score for this endpoint."},
+			"violations_today": schema.Int64Attribute{Optional: true, Computed: true, Description: "Violations seen today."},
+			"sessions_today":   schema.Int64Attribute{Optional: true, Computed: true, Description: "Sessions seen today."},
+			"fleet_id":         schema.StringAttribute{Optional: true, Computed: true, Description: "Fleet ID associated with this endpoint."},
+			"provider_name":    schema.StringAttribute{Optional: true, Computed: true, Description: "Provider hint for endpoint provenance."},
 			"runtime_auth_mode": schema.StringAttribute{
 				Computed:    true,
 				Description: "Runtime auth mode recorded by GovAPI.",
@@ -282,7 +282,10 @@ func flattenEndpoint(row map[string]any, current endpointResourceModel, tenantID
 	next.EnforcementMode = nullableString(row, "enforcement_mode")
 	next.Environment = nullableString(row, "environment")
 	next.ProxyVersion = nullableString(row, "proxy_version")
-	next.AgentIDs = tfhelpers.StringSliceValue(tfhelpers.GetStringSlice(row, "agent_ids"))
+	agentIDs := tfhelpers.GetStringSlice(row, "agent_ids")
+	if len(agentIDs) > 0 || !current.AgentIDs.IsNull() {
+		next.AgentIDs = tfhelpers.StringSliceValue(agentIDs)
+	}
 	next.RiskScore = types.Float64Value(tfhelpers.GetFloat64(row, "risk_score"))
 	next.ViolationsToday = types.Int64Value(tfhelpers.GetInt64(row, "violations_today"))
 	next.SessionsToday = types.Int64Value(tfhelpers.GetInt64(row, "sessions_today"))

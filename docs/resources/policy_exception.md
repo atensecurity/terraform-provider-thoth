@@ -33,7 +33,7 @@ resource "thoth_policy_exception" "crm_export" {
 - `business_justification` (String) Business reason for requesting the exception.
 - `data_sensitivity` (String) Data sensitivity level touched by this exception.
 - `frequency_estimate` (String) How often this exception is expected to occur.
-- `requested_by` (String) Requester identity.
+- `requested_by` (String) Requester identity. Thoth records the identity of the credential that makes the request, so its audit record can name someone else.
 - `violation_id` (String) Violation ID associated with this exception request.
 
 ### Optional

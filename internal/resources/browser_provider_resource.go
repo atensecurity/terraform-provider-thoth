@@ -52,11 +52,11 @@ func (r *browserProviderResource) Schema(_ context.Context, _ resource.SchemaReq
 			"id":            schema.StringAttribute{Computed: true, Description: "Resource ID (provider slug).", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"tenant_id":     schema.StringAttribute{Computed: true, Description: "Tenant ID from provider config."},
 			"provider_name": schema.StringAttribute{Required: true, Description: "Browser provider slug: chrome, firefox, safari, island.", PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
-			"name":          schema.StringAttribute{Optional: true, Description: "Display name for this provider integration."},
-			"enabled":       schema.BoolAttribute{Optional: true, Description: "Enable provider integration."},
-			"status":        schema.StringAttribute{Optional: true, Description: "Provider status hint (connected, degraded, disconnected)."},
+			"name":          schema.StringAttribute{Optional: true, Computed: true, Description: "Display name for this provider integration."},
+			"enabled":       schema.BoolAttribute{Optional: true, Computed: true, Description: "Enable provider integration."},
+			"status":        schema.StringAttribute{Optional: true, Computed: true, Description: "Provider status hint (connected, degraded, disconnected)."},
 			"config_json":   schema.StringAttribute{Optional: true, Sensitive: true, Description: "Provider-specific config JSON object."},
-			"last_error":    schema.StringAttribute{Optional: true, Description: "Last integration error string."},
+			"last_error":    schema.StringAttribute{Optional: true, Computed: true, Description: "Last integration error string."},
 			"created_at":    schema.StringAttribute{Computed: true, Description: "Creation timestamp."},
 			"updated_at":    schema.StringAttribute{Computed: true, Description: "Last update timestamp."},
 		},
@@ -209,9 +209,8 @@ func flattenBrowserProvider(row map[string]any, current browserProviderModel, te
 	next.Name = nullableString(row, "name")
 	next.Enabled = types.BoolValue(tfhelpers.GetBool(row, "enabled"))
 	next.Status = nullableString(row, "status")
-	if raw := row["config"]; raw != nil {
-		next.ConfigJSON = types.StringValue(tfhelpers.ToJSONString(raw))
-	}
+	// Preserve operator-provided sensitive payload exactly; GovAPI may redact or reorder.
+	next.ConfigJSON = current.ConfigJSON
 	next.LastError = nullableString(row, "last_error")
 	next.CreatedAt = nullableString(row, "created_at")
 	next.UpdatedAt = nullableString(row, "updated_at")

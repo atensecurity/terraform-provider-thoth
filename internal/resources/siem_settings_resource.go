@@ -50,11 +50,11 @@ func (r *siemSettingsResource) Schema(_ context.Context, _ resource.SchemaReques
 		Attributes: map[string]schema.Attribute{
 			"id":                    schema.StringAttribute{Computed: true, Description: "Terraform resource identifier (tenant ID).", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"tenant_id":             schema.StringAttribute{Computed: true, Description: "Tenant ID resolved from provider configuration."},
-			"siem_provider":         schema.StringAttribute{Optional: true, Description: "SIEM provider slug."},
-			"siem_webhook_enabled":  schema.BoolAttribute{Optional: true, Description: "Enable SIEM webhook delivery."},
-			"siem_webhook_url":      schema.StringAttribute{Optional: true, Description: "SIEM webhook URL."},
+			"siem_provider":         schema.StringAttribute{Optional: true, Computed: true, Description: "SIEM provider slug."},
+			"siem_webhook_enabled":  schema.BoolAttribute{Optional: true, Computed: true, Description: "Enable SIEM webhook delivery."},
+			"siem_webhook_url":      schema.StringAttribute{Optional: true, Computed: true, Description: "SIEM webhook URL."},
 			"siem_webhook_secret":   schema.StringAttribute{Optional: true, Sensitive: true, Description: "SIEM webhook signing secret."},
-			"siem_webhook_provider": schema.StringAttribute{Optional: true, Description: "SIEM webhook provider slug."},
+			"siem_webhook_provider": schema.StringAttribute{Optional: true, Computed: true, Description: "SIEM webhook provider slug."},
 			"updated_at":            schema.StringAttribute{Computed: true, Description: "Last update timestamp returned by GovAPI."},
 		},
 	}

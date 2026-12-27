@@ -99,7 +99,7 @@ func (r *mcpVendorResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 			"manifest_signature_status": schema.StringAttribute{
 				Optional:    true,
 				Computed:    true,
-				Description: "Manifest signature verification status (verified, pending, failed).",
+				Description: "Manifest signature verification status (verified, pending, failed). A new vendor is pending when this is not set.",
 			},
 			"manifest_signature_signer": schema.StringAttribute{
 				Optional:    true,
@@ -120,7 +120,7 @@ func (r *mcpVendorResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 				Optional:    true,
 				Computed:    true,
 				ElementType: types.StringType,
-				Description: "Capability bindings this vendor/runtime identity is allowed to request.",
+				Description: "Capability bindings this vendor/runtime identity is allowed to request. A new vendor needs at least one.",
 			},
 			"runtime_identity": schema.StringAttribute{
 				Optional:    true,
@@ -140,10 +140,12 @@ func (r *mcpVendorResource) Schema(_ context.Context, _ resource.SchemaRequest, 
 			},
 			"source": schema.StringAttribute{
 				Optional:    true,
+				Computed:    true,
 				Description: "Vendor entry source (for example manual, discovered).",
 			},
 			"notes": schema.StringAttribute{
 				Optional:    true,
+				Computed:    true,
 				Description: "Optional reviewer notes for this vendor entry.",
 			},
 			"last_seen_at": schema.StringAttribute{
@@ -320,6 +322,10 @@ func (r *mcpVendorResource) createOrUpdate(
 	manifestSigner := resolveOptionalString(plan.ManifestSignatureSigner, prior.ManifestSignatureSigner)
 	manifestBundleRef := resolveOptionalString(plan.ManifestSignatureBundle, prior.ManifestSignatureBundle)
 	manifestVerifiedAt := resolveOptionalString(plan.ManifestSignatureAt, prior.ManifestSignatureAt)
+	if manifestStatus == "" && isCreate {
+		// Thoth refuses a vendor without a signature status; one nobody has verified yet is pending.
+		manifestStatus = "pending"
+	}
 	if manifestStatus != "" || manifestSigner != "" || manifestBundleRef != "" || manifestVerifiedAt != "" {
 		manifest := map[string]any{}
 		if manifestStatus != "" {

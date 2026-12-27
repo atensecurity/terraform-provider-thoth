@@ -55,7 +55,7 @@ func (r *mdmSyncResource) Schema(_ context.Context, _ resource.SchemaRequest, re
 	resp.Schema = schema.Schema{
 		Description: "Triggers and tracks an MDM sync job.",
 		Attributes: map[string]schema.Attribute{
-			"id":                    schema.StringAttribute{Computed: true, Description: "Sync job ID.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
+			"id":                    schema.StringAttribute{Computed: true, Description: "Sync job ID."},
 			"tenant_id":             schema.StringAttribute{Computed: true, Description: "Tenant ID from provider configuration."},
 			"provider_name":         schema.StringAttribute{Required: true, Description: "MDM provider slug.", PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
 			"trigger":               schema.StringAttribute{Optional: true, Description: "Arbitrary replacement trigger value.", PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},

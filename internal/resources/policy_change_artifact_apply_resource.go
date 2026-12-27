@@ -80,16 +80,18 @@ func (r *policyChangeArtifactApplyResource) Schema(_ context.Context, _ resource
 			},
 			"apply_channel": schema.StringAttribute{
 				Optional:      true,
+				Computed:      true,
 				Description:   "Apply channel to use. Defaults to govapi.",
-				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown(), stringplanmodifier.RequiresReplace()},
 				Validators: []validator.String{
 					stringvalidator.OneOf("govapi", "terraform", "pulumi", "thothctl"),
 				},
 			},
 			"policy_format": schema.StringAttribute{
 				Optional:      true,
+				Computed:      true,
 				Description:   "Preferred policy format for apply payload (cedar, rego, yaml).",
-				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown(), stringplanmodifier.RequiresReplace()},
 				Validators: []validator.String{
 					stringvalidator.OneOf("cedar", "rego", "yaml"),
 				},

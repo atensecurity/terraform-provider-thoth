@@ -90,8 +90,9 @@ func (r *scopedAPIKeyResource) Schema(_ context.Context, _ resource.SchemaReques
 			},
 			"name": schema.StringAttribute{
 				Optional:      true,
+				Computed:      true,
 				Description:   "Display name for the API key.",
-				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
+				PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown(), stringplanmodifier.RequiresReplace()},
 			},
 			"scope_level": schema.StringAttribute{
 				Computed:    true,

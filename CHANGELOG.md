@@ -4,6 +4,26 @@ All notable changes to `terraform-provider-thoth` are documented in this file.
 
 ## Unreleased
 
+### Fixed
+
+- Creating a resource with only its required settings no longer ends in "Provider produced inconsistent result after apply".
+  The record was created, and the next apply wanted to replace it. A setting you leave out now takes the value Thoth
+  reports. This affected `thoth_endpoint`, `thoth_fleet`, `thoth_mcp_vendor`, `thoth_policy_bundle`, `thoth_browser_policy`,
+  `thoth_browser_provider`, `thoth_browser_enrollment`, `thoth_mdm_provider`, `thoth_siem_settings`,
+  `thoth_webhook_settings`, `thoth_agent_api_key`, `thoth_endpoint_api_key`, `thoth_fleet_api_key`,
+  `thoth_policy_change_artifact_apply`, `thoth_evidence_backfill` and `thoth_decision_field_backfill`. If an earlier version
+  left a record marked for replacement, run `terraform untaint` on it after upgrading.
+- `thoth_policy_bundle`: `framework = "cedar"` or `"opa"` in lower case, `status = "paused"` and `status = "disabled"` work.
+  Before, the first ended in the same error and the other two were refused.
+- `thoth_policy_exception`: `requested_by` keeps the value you configure. Thoth records the identity of the credential that
+  makes the request, and the difference ended in the same error.
+- `thoth_browser_provider`: `config_json` keeps the value you configure, as Thoth returns its secrets masked.
+- `thoth_mcp_vendor`: a new vendor without `manifest_signature_status` is registered as `pending`, where it was refused.
+- `thoth_evidence_backfill`, `thoth_decision_field_backfill`, `thoth_policy_sync`, `thoth_mdm_sync` and
+  `thoth_webhook_test`: changing one in place no longer fails on its `id`, which is new for every run.
+- `thoth_endpoint`: the documentation says that an API key cannot add agents to an endpoint, and how a signed-in org
+  admin does it.
+
 ## 0.1.31 - 2026-12-26
 
 Upgrade with platform v0.6.63 or later, which `thoth_agent_owners` and `thoth_org_limits` need; an older platform answers

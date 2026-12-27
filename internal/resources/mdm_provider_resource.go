@@ -56,8 +56,8 @@ func (r *mdmProviderResource) Schema(_ context.Context, _ resource.SchemaRequest
 			"id":               schema.StringAttribute{Computed: true, Description: "Resource ID (provider slug).", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"tenant_id":        schema.StringAttribute{Computed: true, Description: "Tenant ID from provider configuration."},
 			"provider_name":    schema.StringAttribute{Required: true, Description: "Provider slug: jamf, intune, workspace_one, custom.", PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
-			"name":             schema.StringAttribute{Optional: true, Description: "Display name for the provider."},
-			"enabled":          schema.BoolAttribute{Optional: true, Description: "Enable the provider integration."},
+			"name":             schema.StringAttribute{Optional: true, Computed: true, Description: "Display name for the provider."},
+			"enabled":          schema.BoolAttribute{Optional: true, Computed: true, Description: "Enable the provider integration."},
 			"config_json":      schema.StringAttribute{Optional: true, Sensitive: true, Description: "Provider configuration JSON object."},
 			"status":           schema.StringAttribute{Computed: true, Description: "Provider status from GovAPI."},
 			"last_sync_at":     schema.StringAttribute{Computed: true, Description: "Last sync timestamp."},
@@ -224,9 +224,7 @@ func flattenMDMProvider(row map[string]any, current mdmProviderModel, tenantID s
 	next.ID = types.StringValue(tfhelpers.GetString(row, "provider"))
 	next.TenantID = types.StringValue(tenantID)
 	next.ProviderName = types.StringValue(tfhelpers.GetString(row, "provider"))
-	if v := strings.TrimSpace(tfhelpers.GetString(row, "name")); v != "" {
-		next.Name = types.StringValue(v)
-	}
+	next.Name = nullableString(row, "name")
 	next.Enabled = types.BoolValue(tfhelpers.GetBool(row, "enabled"))
 	// Preserve operator-provided sensitive payload exactly; GovAPI may redact or reorder.
 	next.ConfigJSON = current.ConfigJSON

@@ -57,19 +57,20 @@ func (r *evidenceBackfillResource) Schema(_ context.Context, _ resource.SchemaRe
 	resp.Schema = schema.Schema{
 		Description: "Backfills governance evidence records from Thoth behavioral events.",
 		Attributes: map[string]schema.Attribute{
-			"id":        schema.StringAttribute{Computed: true, Description: "Synthetic execution ID.", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
+			"id":        schema.StringAttribute{Computed: true, Description: "Synthetic execution ID."},
 			"tenant_id": schema.StringAttribute{Computed: true, Description: "Tenant ID from provider configuration."},
 			"trigger":   schema.StringAttribute{Optional: true, Description: "Change this value to force a re-run.", PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
 			"limit": schema.Int64Attribute{
 				Optional:    true,
+				Computed:    true,
 				Description: "Maximum number of candidate events to evaluate (1-1000).",
 				Validators: []validator.Int64{
 					int64validator.Between(1, 1000),
 				},
 			},
-			"include_blocked_events": schema.BoolAttribute{Optional: true, Description: "Include blocked decisions in addition to explicit violations."},
+			"include_blocked_events": schema.BoolAttribute{Optional: true, Computed: true, Description: "Include blocked decisions in addition to explicit violations."},
 			"integration_id":         schema.StringAttribute{Optional: true, Description: "Optional integration ID stamped on created evidence records."},
-			"dry_run":                schema.BoolAttribute{Optional: true, Description: "When true, preview records without persisting evidence."},
+			"dry_run":                schema.BoolAttribute{Optional: true, Computed: true, Description: "When true, preview records without persisting evidence."},
 			"source_collection":      schema.StringAttribute{Computed: true, Description: "Source collection used by the backfill endpoint."},
 			"examined":               schema.Int64Attribute{Computed: true, Description: "Number of source events examined."},
 			"candidates":             schema.Int64Attribute{Computed: true, Description: "Number of events that qualified for backfill."},

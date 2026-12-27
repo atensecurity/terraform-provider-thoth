@@ -95,7 +95,7 @@ func (r *policyExceptionResource) Schema(_ context.Context, _ resource.SchemaReq
 			},
 			"requested_by": schema.StringAttribute{
 				Required:      true,
-				Description:   "Requester identity.",
+				Description:   "Requester identity. Thoth records the identity of the credential that makes the request, so its audit record can name someone else.",
 				PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()},
 			},
 			"business_justification": schema.StringAttribute{
@@ -260,7 +260,11 @@ func flattenPolicyException(
 	}
 	next.AgentID = nullableResourceString(row, "agent_id")
 	next.ToolName = nullableResourceString(row, "tool_name")
-	next.RequestedBy = nullableResourceString(row, "requested_by")
+	// Thoth records who made the request from the credential, not from the payload, so the configured value stays in
+	// state: Terraform refuses a different one after the create, and a later plan would replace the request.
+	if strings.TrimSpace(current.RequestedBy.ValueString()) == "" {
+		next.RequestedBy = nullableResourceString(row, "requested_by")
+	}
 	next.BusinessJustification = nullableResourceString(row, "business_justification")
 	next.FrequencyEstimate = nullableResourceString(row, "frequency_estimate")
 	next.DataSensitivity = nullableResourceString(row, "data_sensitivity")

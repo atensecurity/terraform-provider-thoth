@@ -49,8 +49,8 @@ func (r *webhookSettingsResource) Schema(_ context.Context, _ resource.SchemaReq
 		Attributes: map[string]schema.Attribute{
 			"id":                    schema.StringAttribute{Computed: true, Description: "Terraform resource identifier (tenant ID).", PlanModifiers: []planmodifier.String{stringplanmodifier.UseStateForUnknown()}},
 			"tenant_id":             schema.StringAttribute{Computed: true, Description: "Tenant ID resolved from provider configuration."},
-			"webhook_enabled":       schema.BoolAttribute{Optional: true, Description: "Enable outbound webhook delivery."},
-			"webhook_url":           schema.StringAttribute{Optional: true, Description: "Outbound webhook URL."},
+			"webhook_enabled":       schema.BoolAttribute{Optional: true, Computed: true, Description: "Enable outbound webhook delivery."},
+			"webhook_url":           schema.StringAttribute{Optional: true, Computed: true, Description: "Outbound webhook URL."},
 			"webhook_secret":        schema.StringAttribute{Optional: true, Sensitive: true, Description: "Webhook signing secret."},
 			"test_webhook_on_apply": schema.BoolAttribute{Optional: true, Description: "Run webhook test endpoint after applying settings."},
 			"updated_at":            schema.StringAttribute{Computed: true, Description: "Last update timestamp returned by GovAPI."},

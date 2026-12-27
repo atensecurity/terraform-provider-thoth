@@ -59,11 +59,11 @@ func (r *browserPolicyResource) Schema(_ context.Context, _ resource.SchemaReque
 			"policy_id":            schema.StringAttribute{Optional: true, Computed: true, Description: "Policy ID. If omitted on create, GovAPI generates one."},
 			"name":                 schema.StringAttribute{Required: true, Description: "Policy display name."},
 			"provider_name":        schema.StringAttribute{Required: true, Description: "Browser provider slug.", PlanModifiers: []planmodifier.String{stringplanmodifier.RequiresReplace()}},
-			"enforcement_mode":     schema.StringAttribute{Optional: true, Description: "Policy mode: monitor (the default) or enforce. A monitor policy only reports: GovAPI compiles it to an empty policy, and thothctl browser sync prints the extensions it would block, writes nothing to the browser, and removes a policy file it wrote while the policy enforced. Only enforce writes the policy."},
-			"active":               schema.BoolAttribute{Optional: true, Description: "Whether the policy is active."},
+			"enforcement_mode":     schema.StringAttribute{Optional: true, Computed: true, Description: "Policy mode: monitor (the default) or enforce. A monitor policy only reports: GovAPI compiles it to an empty policy, and thothctl browser sync prints the extensions it would block, writes nothing to the browser, and removes a policy file it wrote while the policy enforced. Only enforce writes the policy."},
+			"active":               schema.BoolAttribute{Optional: true, Computed: true, Description: "Whether the policy is active."},
 			"version":              schema.Int64Attribute{Optional: true, Computed: true, Description: "Optional explicit policy version."},
 			"policy_json":          schema.StringAttribute{Required: true, Description: "Policy JSON object."},
-			"metadata_json":        schema.StringAttribute{Optional: true, Description: "Arbitrary metadata JSON object."},
+			"metadata_json":        schema.StringAttribute{Optional: true, Computed: true, Description: "Arbitrary metadata JSON object."},
 			"compiled_policy_json": schema.StringAttribute{Computed: true, Description: "Compiled provider-native policy JSON from GovAPI. Empty ({}) unless enforcement_mode is enforce."},
 			"created_by":           schema.StringAttribute{Optional: true, Computed: true, Description: "Override created_by audit value."},
 			"updated_by":           schema.StringAttribute{Optional: true, Computed: true, Description: "Override updated_by audit value."},
@@ -269,6 +269,7 @@ func flattenBrowserPolicy(row map[string]any, current browserPolicyModel, tenant
 	if raw := row["policy"]; raw != nil {
 		next.PolicyJSON = types.StringValue(tfhelpers.ToJSONString(raw))
 	}
+	next.MetadataJSON = types.StringNull()
 	if raw := row["metadata"]; raw != nil {
 		next.MetadataJSON = types.StringValue(tfhelpers.ToJSONString(raw))
 	}
