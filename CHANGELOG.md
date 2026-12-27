@@ -2,7 +2,9 @@
 
 All notable changes to `terraform-provider-thoth` are documented in this file.
 
-## Unreleased
+## 0.1.32 - 2026-12-27
+
+Works with platform v0.6.63 or later.
 
 ### Fixed
 
